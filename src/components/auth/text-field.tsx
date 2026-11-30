@@ -1,0 +1,136 @@
+import { useState, type ReactNode, type Ref } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type TextInputInstance,
+  type TextInputProps,
+} from 'react-native';
+
+import { AuthColors } from './theme';
+
+// Everything a normal TextInput accepts, plus a few extras of our own
+type TextFieldProps = Omit<TextInputProps, 'style' | 'secureTextEntry'> & {
+  label: string;
+  error?: string; // red message under the box
+  hint?: string; // grey helper text under the box (hidden while there's an error)
+  labelAccessory?: ReactNode; // something on the right of the label, e.g. "Forgot password?"
+  isPassword?: boolean; // hides the text and adds a Show/Hide toggle
+  ref?: Ref<TextInputInstance>;
+};
+
+// A labelled text box with focus, error and password handling built in.
+// Used by Login, Sign up and Forgot password.
+export function TextField({
+  label,
+  error,
+  hint,
+  labelAccessory,
+  isPassword = false,
+  ref,
+  onFocus,
+  onBlur,
+  ...inputProps
+}: TextFieldProps) {
+  const [isFocused, setIsFocused] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const hasError = !!error;
+
+  return (
+    <View>
+      <View style={styles.labelRow}>
+        <Text style={styles.label}>{label}</Text>
+        {labelAccessory}
+      </View>
+
+      <View style={[styles.box, isFocused && styles.boxFocused, hasError && styles.boxError]}>
+        <TextInput
+          ref={ref}
+          style={styles.input}
+          placeholderTextColor={AuthColors.placeholder}
+          accessibilityLabel={label}
+          secureTextEntry={isPassword && !showPassword}
+          onFocus={(event) => {
+            setIsFocused(true);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setIsFocused(false);
+            onBlur?.(event);
+          }}
+          {...inputProps}
+        />
+        {isPassword && (
+          <Pressable
+            onPress={() => setShowPassword(!showPassword)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
+            <Text style={styles.toggle}>{showPassword ? 'Hide' : 'Show'}</Text>
+          </Pressable>
+        )}
+      </View>
+
+      {hasError ? (
+        <Text style={styles.error}>{error}</Text>
+      ) : hint ? (
+        <Text style={styles.hint}>{hint}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: AuthColors.label,
+  },
+  box: {
+    height: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderColor: AuthColors.border,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    backgroundColor: AuthColors.inputBg,
+  },
+  boxFocused: {
+    borderColor: AuthColors.primary,
+    backgroundColor: AuthColors.white,
+  },
+  boxError: {
+    borderColor: AuthColors.error,
+  },
+  input: {
+    flex: 1,
+    height: '100%',
+    fontSize: 16,
+    color: AuthColors.text,
+  },
+  toggle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: AuthColors.primary,
+  },
+  error: {
+    fontSize: 13,
+    color: AuthColors.error,
+    marginTop: 6,
+  },
+  hint: {
+    fontSize: 13,
+    color: AuthColors.textMuted,
+    marginTop: 6,
+  },
+});
