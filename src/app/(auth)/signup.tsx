@@ -65,12 +65,12 @@ export default function SignUpScreen() {
 
     // Demo only: no account is really created yet. Once we connect a
     // sign-in service, this is where we'll send name, email and password.
-    signIn();
+    signIn({ name: name.trim(), email: email.trim() });
   }
 
   function handleGoogle() {
     // Demo only: real Google sign-up comes in a later lesson
-    signIn();
+    signIn({ name: '', email: '' });
   }
 
   return (

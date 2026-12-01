@@ -35,6 +35,8 @@ function RootNavigator() {
           If a signed-out user lands here, send them to Login. */}
       <Stack.Protected guard={isSignedIn} redirectTo="/login">
         <Stack.Screen name="(tabs)" />
+        {/* Slides up over the tabs, like a sheet */}
+        <Stack.Screen name="edit-profile" options={{ presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
   );

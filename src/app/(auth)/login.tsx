@@ -29,12 +29,14 @@ export default function LoginScreen() {
     }
     // Demo only: any valid email and password signs you in.
     // We'll check real accounts once we connect a sign-in service.
-    signIn();
+    // A real service would also send back the person's name; for now
+    // we leave it blank and Profile asks them to add it.
+    signIn({ name: '', email: email.trim() });
   }
 
   function handleGoogle() {
     // Demo only: real Google sign-in comes in a later lesson
-    signIn();
+    signIn({ name: '', email: '' });
   }
 
   function openForgotPassword() {

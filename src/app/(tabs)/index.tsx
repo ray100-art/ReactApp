@@ -1,98 +1,186 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { router, type Href } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { AppScreen } from '@/components/app-screen';
+import { AuthColors } from '@/components/auth/theme';
+import { Avatar } from '@/components/avatar';
+import { useAuth } from '@/context/auth';
+import { getFirstName, getGreeting } from '@/utils/user';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+export default function HomeScreen() {
+  const { user } = useAuth();
+  const name = user?.name ?? '';
+  const firstName = getFirstName(name);
+
+  const today = new Date().toLocaleDateString(undefined, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
+    <AppScreen>
+      {/* Greeting + avatar. Tapping the avatar opens Profile. */}
+      <View style={styles.header}>
+        <View style={styles.headerText}>
+          <Text style={styles.date}>{today}</Text>
+          <Text style={styles.greeting} accessibilityRole="header">
+            {firstName ? `${getGreeting()}, ${firstName}` : getGreeting()}
+          </Text>
+        </View>
+        <Pressable
+          onPress={() => router.navigate('/profile')}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Open your profile">
+          <Avatar name={name} size={48} />
+        </Pressable>
+      </View>
+
+      {/* Only shown until they've told us their name */}
+      {!name && (
+        <View style={styles.banner}>
+          <Text style={styles.bannerTitle}>What should we call you?</Text>
+          <Text style={styles.bannerBody}>
+            Tell us your name and we&apos;ll greet you properly. It only takes a few seconds.
+          </Text>
+          <Pressable
+            onPress={() => router.push('/edit-profile')}
+            hitSlop={8}
+            accessibilityRole="button"
+            style={styles.bannerAction}>
+            <Text style={styles.bannerLink}>Add name</Text>
+          </Pressable>
+        </View>
+      )}
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Quick links</Text>
+        <ActionCard
+          title="Your profile"
+          description="See and edit your name and email"
+          href="/profile"
+        />
+        <ActionCard
+          title="Explore"
+          description="Learn what this app is built with"
+          href="/explore"
+        />
+      </View>
+    </AppScreen>
   );
 }
 
-export default function HomeScreen() {
+// A tappable white card that switches to another tab
+function ActionCard({
+  title,
+  description,
+  href,
+}: {
+  title: string;
+  description: string;
+  href: Href;
+}) {
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+    <Pressable
+      onPress={() => router.navigate(href)}
+      accessibilityRole="button"
+      accessibilityHint={description}
+      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
+      <View style={styles.cardText}>
+        <Text style={styles.cardTitle}>{title}</Text>
+        <Text style={styles.cardDescription}>{description}</Text>
+      </View>
+      <Text style={styles.chevron}>›</Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
+  header: {
     flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
     alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+    gap: 16,
   },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
+  headerText: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    gap: 4,
   },
-  title: {
-    textAlign: 'center',
+  date: {
+    fontSize: 14,
+    color: AuthColors.textMuted,
   },
-  code: {
+  greeting: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: AuthColors.text,
+    letterSpacing: -0.5,
+  },
+
+  banner: {
+    backgroundColor: '#EFF6FF',
+    borderRadius: 16,
+    padding: 16,
+    gap: 4,
+  },
+  bannerTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: AuthColors.text,
+  },
+  bannerBody: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: AuthColors.label,
+  },
+  bannerAction: {
+    alignSelf: 'flex-start',
+    marginTop: 8,
+  },
+  bannerLink: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: AuthColors.primary,
+  },
+
+  section: {
+    gap: 12,
+  },
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: AuthColors.textMuted,
     textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: AuthColors.white,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: AuthColors.border,
+    padding: 16,
+  },
+  cardPressed: {
+    backgroundColor: AuthColors.inputBg,
+  },
+  cardText: {
+    flex: 1,
+    gap: 2,
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: AuthColors.text,
+  },
+  cardDescription: {
+    fontSize: 14,
+    color: AuthColors.textMuted,
+  },
+  chevron: {
+    fontSize: 24,
+    color: AuthColors.placeholder,
   },
 });
