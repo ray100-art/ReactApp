@@ -85,7 +85,7 @@ export default function CheckoutScreen() {
     return (
       <AppScreen title="Checkout">
         <EmptyState
-          emoji="🛒"
+          icon="cart"
           title="Your cart is empty"
           body="Add something to your cart before checking out."
           actionLabel="Start shopping"

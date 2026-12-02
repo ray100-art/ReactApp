@@ -1,5 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Icon, type IconName } from '@/components/icon';
 import { AppColors } from '@/constants/colors';
 
 // What a screen shows while data loads, when loading fails, or when there's
@@ -26,13 +27,13 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry: () 
 }
 
 export function EmptyState({
-  emoji,
+  icon,
   title,
   body,
   actionLabel,
   onAction,
 }: {
-  emoji: string;
+  icon: IconName;
   title: string;
   body: string;
   actionLabel?: string;
@@ -40,7 +41,9 @@ export function EmptyState({
 }) {
   return (
     <View style={styles.box}>
-      <Text style={styles.emoji}>{emoji}</Text>
+      <View style={styles.iconCircle}>
+        <Icon name={icon} size={36} color={AppColors.textMuted} />
+      </View>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.body}>{body}</Text>
       {actionLabel && onAction && (
@@ -63,8 +66,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     gap: 8,
   },
-  emoji: {
-    fontSize: 48,
+  iconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: AppColors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: 8,
   },
   title: {

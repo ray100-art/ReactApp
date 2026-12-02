@@ -69,7 +69,7 @@ export default function CartScreen() {
         </Text>
         {undoBar}
         <EmptyState
-          emoji="🛒"
+          icon="cart"
           title="Your cart is empty"
           body="Find something you love and tap “Add to cart”."
           actionLabel="Start shopping"
@@ -108,7 +108,7 @@ export default function CartScreen() {
         <Text style={styles.deliveryText}>
           {untilFree > 0 && !allItemsShipFree
             ? `Add ${formatPrice(untilFree)} more for free standard delivery`
-            : '🎉 You get free standard delivery'}
+            : 'You get free standard delivery'}
         </Text>
       </View>
 
@@ -121,7 +121,7 @@ export default function CartScreen() {
               }
               accessibilityRole="button"
               accessibilityLabel={`Open ${item.title}`}>
-              <ProductImage emoji={item.emoji} color={item.color} size={36} style={styles.thumb} />
+              <ProductImage source={item.image} style={styles.thumb} />
             </Pressable>
             <View style={styles.itemBody}>
               <Text style={styles.itemTitle} numberOfLines={2}>

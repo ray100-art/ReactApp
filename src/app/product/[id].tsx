@@ -37,7 +37,7 @@ export default function ProductScreen() {
     return (
       <AppScreen title="">
         <EmptyState
-          emoji="🤔"
+          icon="help"
           title="Product not found"
           body="It may have sold out or been removed."
           actionLabel="Keep shopping"
@@ -144,7 +144,7 @@ function ProductDetails({ product }: { product: Product }) {
 
   return (
     <AppScreen title="" footer={footer}>
-      <ProductImage emoji={product.emoji} color={product.color} size={140} style={styles.image} />
+      <ProductImage source={product.image} style={styles.image} />
 
       <View style={styles.card}>
         <Price price={product.price} originalPrice={product.originalPrice} size="large" />

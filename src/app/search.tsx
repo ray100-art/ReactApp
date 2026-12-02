@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { AppScreen, goBackOrHome } from '@/components/app-screen';
+import { Icon } from '@/components/icon';
 import { ProductGrid } from '@/components/shop/product-card';
 import { EmptyState, ErrorState, LoadingState } from '@/components/shop/states';
 import { AppColors } from '@/constants/colors';
@@ -40,7 +41,7 @@ export default function SearchScreen() {
           <Text style={styles.backIcon}>←</Text>
         </Pressable>
         <View style={styles.searchBox}>
-          <Text style={styles.searchIcon}>🔍</Text>
+          <Icon name="search" size={18} color={AppColors.textMuted} />
           <TextInput
             value={text}
             onChangeText={setText}
@@ -59,7 +60,7 @@ export default function SearchScreen() {
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel="Clear search">
-              <Text style={styles.clear}>✕</Text>
+              <Icon name="close" size={18} color={AppColors.textMuted} />
             </Pressable>
           )}
         </View>
@@ -87,7 +88,7 @@ export default function SearchScreen() {
         <ErrorState message={results.error} onRetry={results.retry} />
       ) : results.data?.length === 0 ? (
         <EmptyState
-          emoji="🔎"
+          icon="search"
           title={`No results for “${query}”`}
           body="Check the spelling, or try a more general word like “shoes” or “phone”."
         />
@@ -141,19 +142,12 @@ const styles = StyleSheet.create({
     borderColor: AppColors.primary,
     backgroundColor: AppColors.white,
   },
-  searchIcon: {
-    fontSize: 16,
-  },
   input: {
     flex: 1,
     height: '100%',
     fontSize: 16,
     color: AppColors.text,
     outlineWidth: 0, // web only: the green border already shows it's focused
-  },
-  clear: {
-    fontSize: 16,
-    color: AppColors.textMuted,
   },
   suggestions: {
     gap: 12,

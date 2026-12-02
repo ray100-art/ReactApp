@@ -17,7 +17,7 @@ export default function OrdersScreen() {
     return (
       <AppScreen title="My orders">
         <EmptyState
-          emoji="📦"
+          icon="package"
           title="No orders yet"
           body="When you place an order, you can follow it here."
           actionLabel="Start shopping"
@@ -48,10 +48,7 @@ export default function OrdersScreen() {
             <View style={styles.thumbs}>
               {order.items.slice(0, 4).map((item) => (
                 <ProductImage
-                  key={item.key}
-                  emoji={item.emoji}
-                  color={item.color}
-                  size={24}
+                  key={item.key} source={item.image}
                   style={styles.thumb}
                 />
               ))}

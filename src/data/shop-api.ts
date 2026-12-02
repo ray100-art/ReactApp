@@ -7,7 +7,7 @@
 
 import { categories, products, type Category, type Product } from './catalog';
 
-export type { Category, Product, ProductOption } from './catalog';
+export type { Category, Photo, Product, ProductOption } from './catalog';
 
 // Pretend network delay so loading states get exercised while we build.
 // Set to 0 to make everything instant.

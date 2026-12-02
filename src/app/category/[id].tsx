@@ -25,7 +25,7 @@ export default function CategoryScreen() {
         <ErrorState message={products.error} onRetry={products.retry} />
       ) : !category.data ? (
         <EmptyState
-          emoji="🤔"
+          icon="help"
           title="Category not found"
           body="It may have been renamed or removed."
           actionLabel="See all categories"
@@ -33,7 +33,7 @@ export default function CategoryScreen() {
         />
       ) : products.data?.length === 0 ? (
         <EmptyState
-          emoji="📦"
+          icon="package"
           title="Nothing here yet"
           body="New products are added often. Check back soon."
         />

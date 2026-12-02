@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppScreen } from '@/components/app-screen';
+import { ProductImage } from '@/components/shop/product-image';
 import { ErrorState, LoadingState } from '@/components/shop/states';
 import { AppColors } from '@/constants/colors';
 import { getCategories } from '@/data/shop-api';
@@ -31,9 +32,7 @@ export default function CategoriesScreen() {
                 }
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}>
-                <View style={[styles.icon, { backgroundColor: category.color }]}>
-                  <Text style={styles.emoji}>{category.emoji}</Text>
-                </View>
+                <ProductImage source={category.image} style={styles.icon} />
                 <Text style={styles.name} numberOfLines={2}>
                   {category.name}
                 </Text>
@@ -74,14 +73,9 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   icon: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emoji: {
-    fontSize: 28,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
   },
   name: {
     fontSize: 13,

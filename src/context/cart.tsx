@@ -1,16 +1,15 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
-import type { Product } from '@/data/shop-api';
+import type { Photo, Product } from '@/data/shop-api';
 
-// One line in the cart. We copy the product's title, price and picture in,
+// One line in the cart. We copy the product's title, price and photo in,
 // so the cart can show itself without looking every product up again.
 export type CartItem = {
   key: string; // product + chosen options, e.g. "s1|Colour:Black|Size:42"
   productId: string;
   title: string;
   price: number;
-  emoji: string;
-  color: string;
+  image?: Photo;
   options: Record<string, string>; // e.g. { Colour: 'Black', Size: '42' }
   quantity: number;
   maxQuantity: number; // how many are in stock
@@ -61,8 +60,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         productId: product.id,
         title: product.title,
         price: product.price,
-        emoji: product.emoji,
-        color: product.color,
+        image: product.image,
         options,
         quantity: Math.min(quantity, product.stock),
         maxQuantity: product.stock,

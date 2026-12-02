@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppScreen, goToShopHome } from '@/components/app-screen';
+import { Icon } from '@/components/icon';
 import { OrderStatusBadge } from '@/components/shop/order-status';
 import { ProductImage } from '@/components/shop/product-image';
 import { EmptyState } from '@/components/shop/states';
@@ -21,7 +22,7 @@ export default function OrderScreen() {
     return (
       <AppScreen title="Order">
         <EmptyState
-          emoji="🤔"
+          icon="help"
           title="Order not found"
           body="We couldn't find this order. It may belong to a different account."
           actionLabel="See my orders"
@@ -38,7 +39,7 @@ export default function OrderScreen() {
     <AppScreen title={`Order ${order.id}`}>
       {placed === '1' && (
         <View style={styles.thanks} accessibilityLiveRegion="polite">
-          <Text style={styles.thanksEmoji}>🎉</Text>
+          <Icon name="check" size={48} color={AppColors.success} />
           <Text style={styles.thanksTitle}>Thank you, your order is in!</Text>
           <Text style={styles.thanksBody}>
             We&apos;ll call {order.address.phone} when it&apos;s on the way. Expected delivery:{' '}
@@ -64,7 +65,7 @@ export default function OrderScreen() {
         <Text style={styles.sectionTitle}>Items</Text>
         {order.items.map((item) => (
           <View key={item.key} style={styles.item}>
-            <ProductImage emoji={item.emoji} color={item.color} size={26} style={styles.thumb} />
+            <ProductImage source={item.image} style={styles.thumb} />
             <View style={styles.itemBody}>
               <Text style={styles.itemTitle} numberOfLines={2}>
                 {item.title}
@@ -125,9 +126,6 @@ const styles = StyleSheet.create({
     padding: 20,
     alignItems: 'center',
     gap: 6,
-  },
-  thanksEmoji: {
-    fontSize: 40,
   },
   thanksTitle: {
     fontSize: 20,

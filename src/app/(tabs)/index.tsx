@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppScreen } from '@/components/app-screen';
+import { Icon } from '@/components/icon';
 import { Price } from '@/components/shop/price';
 import { ProductGrid } from '@/components/shop/product-card';
 import { ProductImage } from '@/components/shop/product-image';
@@ -39,7 +40,7 @@ export default function HomeScreen() {
           accessibilityRole="search"
           accessibilityLabel="Search products"
           style={styles.searchBar}>
-          <Text style={styles.searchIcon}>🔍</Text>
+          <Icon name="search" size={18} color={AppColors.textMuted} />
           <Text style={styles.searchPlaceholder}>Search phones, shoes, kettles…</Text>
         </Pressable>
       </View>
@@ -58,9 +59,7 @@ export default function HomeScreen() {
               }
               accessibilityRole="button"
               style={styles.categoryItem}>
-              <View style={[styles.categoryIcon, { backgroundColor: category.color }]}>
-                <Text style={styles.categoryEmoji}>{category.emoji}</Text>
-              </View>
+              <ProductImage source={category.image} style={styles.categoryIcon} />
               <Text style={styles.categoryName} numberOfLines={2}>
                 {category.name}
               </Text>
@@ -72,7 +71,10 @@ export default function HomeScreen() {
       {/* Flash deals: today's biggest discounts, with a countdown to midnight */}
       <View style={styles.dealsCard}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.dealsTitle}>⚡ Flash Deals</Text>
+          <View style={styles.dealsTitleRow}>
+            <Icon name="bolt" size={20} color={AppColors.deal} />
+            <Text style={styles.dealsTitle}>Flash Deals</Text>
+          </View>
           <Countdown />
         </View>
         {deals.isLoading ? (
@@ -93,10 +95,7 @@ export default function HomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={product.title}
                 style={styles.dealItem}>
-                <ProductImage
-                  emoji={product.emoji}
-                  color={product.color}
-                  size={44}
+                <ProductImage source={product.image}
                   style={styles.dealImage}
                 />
                 <Price price={product.price} originalPrice={product.originalPrice} />
@@ -180,9 +179,6 @@ const styles = StyleSheet.create({
     borderColor: AppColors.primary,
     backgroundColor: AppColors.white,
   },
-  searchIcon: {
-    fontSize: 16,
-  },
   searchPlaceholder: {
     flex: 1,
     fontSize: 15,
@@ -205,9 +201,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  categoryEmoji: {
-    fontSize: 26,
-  },
   categoryName: {
     fontSize: 12,
     lineHeight: 15,
@@ -225,6 +218,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  dealsTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   dealsTitle: {
     fontSize: 18,

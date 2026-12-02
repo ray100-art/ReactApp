@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppScreen } from '@/components/app-screen';
 import { Avatar } from '@/components/avatar';
+import { Icon } from '@/components/icon';
 import { AppColors } from '@/constants/colors';
 import { useAuth } from '@/context/auth';
 import { useOrders } from '@/context/orders';
@@ -20,7 +21,7 @@ export default function AccountScreen() {
           Account
         </Text>
         <View style={styles.signedOut}>
-          <Text style={styles.signedOutEmoji}>👋</Text>
+          <Icon name="person" size={56} color={AppColors.primary} />
           <Text style={styles.signedOutTitle}>Welcome to Sokoni</Text>
           <Text style={styles.signedOutBody}>
             Sign in to check out, follow your orders and save your details.
@@ -119,9 +120,6 @@ const styles = StyleSheet.create({
     padding: 24,
     alignItems: 'center',
     gap: 8,
-  },
-  signedOutEmoji: {
-    fontSize: 44,
   },
   signedOutTitle: {
     fontSize: 20,

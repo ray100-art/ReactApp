@@ -17,10 +17,7 @@ export function ProductCard({ product }: { product: Product }) {
       accessibilityRole="button"
       accessibilityLabel={`${product.title}, ${formatPrice(product.price)}`}
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
-      <ProductImage
-        emoji={product.emoji}
-        color={product.color}
-        size={56}
+      <ProductImage source={product.image}
         style={styles.image}
       />
       <View style={styles.body}>
