@@ -8,6 +8,7 @@ import {
 } from 'expo-router/ui';
 import { Pressable, StyleSheet, Text, View, type PressableProps } from 'react-native';
 
+import { SokoniLogo } from '@/components/brand';
 import { AppColors } from '@/constants/colors';
 import { MaxContentWidth } from '@/constants/theme';
 import { useCart } from '@/context/cart';
@@ -46,7 +47,9 @@ function TopBar({ children, style, ...props }: TabListProps) {
   return (
     <View {...props} style={[style, styles.bar]}>
       <View style={styles.inner}>
-        <Text style={styles.brand}>Sokoni</Text>
+        <View style={styles.brand}>
+          <SokoniLogo size={30} />
+        </View>
         {children}
       </View>
     </View>
@@ -87,9 +90,6 @@ const styles = StyleSheet.create({
   },
   brand: {
     marginRight: 'auto',
-    fontSize: 22,
-    fontWeight: '800',
-    color: AppColors.primary,
   },
   tab: {
     paddingHorizontal: 12,

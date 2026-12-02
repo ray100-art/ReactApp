@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppScreen } from '@/components/app-screen';
+import { SokoniLogo } from '@/components/brand';
 import { Icon } from '@/components/icon';
 import { Price } from '@/components/shop/price';
 import { ProductGrid } from '@/components/shop/product-card';
@@ -29,9 +30,7 @@ export default function HomeScreen() {
         {/* On the web the top bar already shows the Sokoni name */}
         {Platform.OS !== 'web' && (
           <View style={styles.brandRow}>
-            <Text style={styles.brand} accessibilityRole="header">
-              Sokoni
-            </Text>
+            <SokoniLogo size={34} />
             {!!firstName && <Text style={styles.hello}>Hi, {firstName}</Text>}
           </View>
         )}
@@ -155,14 +154,8 @@ const styles = StyleSheet.create({
   },
   brandRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  brand: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: AppColors.primary,
-    letterSpacing: -0.5,
   },
   hello: {
     fontSize: 15,
