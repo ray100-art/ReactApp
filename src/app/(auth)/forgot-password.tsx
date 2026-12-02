@@ -2,28 +2,41 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { AuthHeader, AuthScreen, goBackToLogin } from '@/components/auth/auth-screen';
+import { AuthHeader, AuthScreen, FormError, goBackToLogin } from '@/components/auth/auth-screen';
 import { PrimaryButton, TextLink } from '@/components/auth/buttons';
 import { TextField } from '@/components/auth/text-field';
 import { AppColors } from '@/constants/colors';
+import { useAuth } from '@/context/auth';
 import { isValidEmail } from '@/utils/validation';
 
 export default function ForgotPasswordScreen() {
   // Login passes along the email it already has, e.g. /forgot-password?email=jane@mail.com
   const params = useLocalSearchParams<{ email?: string }>();
+  const { sendPasswordReset } = useAuth();
 
   const [email, setEmail] = useState(params.email ?? '');
   const [emailError, setEmailError] = useState('');
+  const [formError, setFormError] = useState('');
+  const [isSending, setIsSending] = useState(false);
   // The screen has two steps: fill in the form, then the "check your email" message
   const [step, setStep] = useState<'form' | 'sent'>('form');
 
-  function handleSend() {
+  async function handleSend() {
+    if (isSending) return;
     if (!isValidEmail(email)) {
       setEmailError('Enter a valid email address, like name@example.com');
       return;
     }
-    // Demo only: no email is really sent yet. Once we connect a sign-in
-    // service, this is where we'll ask it to send the reset link.
+    // Supabase emails a reset link. For privacy it doesn't say whether the
+    // account exists, and neither do we.
+    setFormError('');
+    setIsSending(true);
+    const { error } = await sendPasswordReset(email);
+    setIsSending(false);
+    if (error) {
+      setFormError(error);
+      return;
+    }
     setStep('sent');
   }
 
@@ -56,6 +69,8 @@ export default function ForgotPasswordScreen() {
         subtitle="Enter the email you signed up with and we'll send you a link to reset it."
       />
 
+      <FormError message={formError} />
+
       <TextField
         label="Email"
         placeholder="you@example.com"
@@ -73,7 +88,12 @@ export default function ForgotPasswordScreen() {
       />
 
       <View style={styles.action}>
-        <PrimaryButton title="Send reset link" onPress={handleSend} disabled={email.length === 0} />
+        <PrimaryButton
+          title="Send reset link"
+          onPress={handleSend}
+          disabled={email.length === 0}
+          loading={isSending}
+        />
       </View>
 
       <View style={styles.retry}>

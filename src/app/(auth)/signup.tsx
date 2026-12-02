@@ -5,11 +5,13 @@ import {
   AuthFooter,
   AuthHeader,
   AuthScreen,
+  FormError,
   goBackToLogin,
-  useSignInAndReturn,
+  useReturnAfterSignIn,
 } from '@/components/auth/auth-screen';
-import { GoogleButton, OrDivider, PrimaryButton } from '@/components/auth/buttons';
+import { PrimaryButton } from '@/components/auth/buttons';
 import { TextField } from '@/components/auth/text-field';
+import { useAuth } from '@/context/auth';
 import { getPasswordError, isValidEmail } from '@/utils/validation';
 
 // One error message per field ('' or missing = no error)
@@ -21,13 +23,17 @@ type FieldErrors = {
 };
 
 export default function SignUpScreen() {
-  const { signInAndReturn } = useSignInAndReturn();
+  const { signUp } = useAuth();
+  const { continueAfterSignIn } = useReturnAfterSignIn();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState(''); // e.g. "An account with this email already exists"
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmationSent, setConfirmationSent] = useState(false);
 
   // Handles so the keyboard's "Next" key can move from box to box
   const emailRef = useRef<TextInputInstance>(null);
@@ -40,9 +46,11 @@ export default function SignUpScreen() {
   // Remove one field's error as soon as the user edits that field
   function clearError(field: keyof FieldErrors) {
     setErrors((current) => ({ ...current, [field]: '' }));
+    setFormError('');
   }
 
-  function handleCreateAccount() {
+  async function handleCreateAccount() {
+    if (isSubmitting) return;
     // Check every field and collect all the problems at once,
     // so the user sees everything they need to fix in one go
     const newErrors: FieldErrors = {};
@@ -68,22 +76,40 @@ export default function SignUpScreen() {
       return;
     }
 
-    // Demo only: no account is really created yet. Once we connect a
-    // sign-in service, this is where we'll send name, email and password.
-    signInAndReturn({ name: name.trim(), email: email.trim() });
+    // Create the account in Supabase. The name is saved with it.
+    setIsSubmitting(true);
+    const result = await signUp(name, email, password);
+    setIsSubmitting(false);
+    if (result.error) {
+      setFormError(result.error);
+      return;
+    }
+    if (result.needsEmailConfirmation) {
+      setConfirmationSent(true);
+      return;
+    }
+    continueAfterSignIn();
   }
 
-  function handleGoogle() {
-    // Demo only: real Google sign-up comes in a later lesson
-    signInAndReturn({ name: '', email: '' });
+  // When "Confirm email" is switched on in Supabase, they must click the emailed link first
+  if (confirmationSent) {
+    return (
+      <AuthScreen showBack>
+        <AuthHeader
+          title="Confirm your email"
+          subtitle={`We sent a link to ${email.trim()}. Open it to finish creating your account, then sign in.`}
+        />
+        <PrimaryButton title="Back to sign in" onPress={goBackToLogin} />
+      </AuthScreen>
+    );
   }
 
   return (
     <AuthScreen showBack>
       <AuthHeader title="Create your account" subtitle="Sign up to get started. It only takes a minute." />
 
-      <GoogleButton label="Sign up with Google" onPress={handleGoogle} />
-      <OrDivider />
+      {/* "Sign up with Google" comes back once Google sign-in is set up in Supabase */}
+      <FormError message={formError} />
 
       <View style={styles.form}>
         <TextField
@@ -160,6 +186,7 @@ export default function SignUpScreen() {
           title="Create account"
           onPress={handleCreateAccount}
           disabled={!canSubmit}
+          loading={isSubmitting}
         />
       </View>
 

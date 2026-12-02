@@ -6,13 +6,11 @@ import { Avatar } from '@/components/avatar';
 import { Icon } from '@/components/icon';
 import { AppColors } from '@/constants/colors';
 import { useAuth } from '@/context/auth';
-import { useOrders } from '@/context/orders';
 
 // The Account tab. Signed out: an invitation to sign in.
 // Signed in: who you are, your orders, and Sign out.
 export default function AccountScreen() {
   const { user, signOut } = useAuth();
-  const { orders } = useOrders();
 
   if (!user) {
     return (
@@ -71,11 +69,7 @@ export default function AccountScreen() {
       </View>
 
       <View style={styles.card}>
-        <MenuRow
-          label="My orders"
-          detail={orders.length > 0 ? String(orders.length) : undefined}
-          href="/orders"
-        />
+        <MenuRow label="My orders" href="/orders" />
         <View style={styles.rowDivider} />
         <MenuRow label="Profile details" href="/edit-profile" />
       </View>

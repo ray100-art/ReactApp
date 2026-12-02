@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -9,34 +9,27 @@ import {
   StyleSheet,
   Text,
   View,
-  type TextInputInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { FormError } from '@/components/auth/auth-screen';
 import { PrimaryButton } from '@/components/auth/buttons';
 import { TextField } from '@/components/auth/text-field';
 import { AppColors } from '@/constants/colors';
 import { useAuth } from '@/context/auth';
-import { isValidEmail } from '@/utils/validation';
 
-type FieldErrors = {
-  name?: string;
-  email?: string;
-};
-
-// Opened from Profile (and Home's "Add name" banner).
-// Slides up over the tabs; Save or the close button takes you back.
+// Opened from the Account tab. Slides up over the tabs; Save or the close
+// button takes you back. The name is saved to the profiles table in Supabase.
 export default function EditProfileScreen() {
-  const { user, updateUser } = useAuth();
+  const { user, updateName } = useAuth();
 
   // Start with what we already know, so they only change what they need to
   const [name, setName] = useState(user?.name ?? '');
-  const [email, setEmail] = useState(user?.email ?? '');
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [nameError, setNameError] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
-  const emailRef = useRef<TextInputInstance>(null);
-
-  const hasChanges = name.trim() !== (user?.name ?? '') || email.trim() !== (user?.email ?? '');
+  const hasChanges = name.trim() !== (user?.name ?? '');
 
   function close() {
     if (router.canGoBack()) {
@@ -46,22 +39,20 @@ export default function EditProfileScreen() {
     }
   }
 
-  function handleSave() {
-    const newErrors: FieldErrors = {};
+  async function handleSave() {
+    if (isSaving) return;
     if (name.trim().length < 2) {
-      newErrors.name = 'Enter your full name';
-    }
-    // Email may stay empty (demo Google sign-in has none), but if typed it must be valid
-    if (email.trim() && !isValidEmail(email)) {
-      newErrors.email = 'Enter a valid email address, like name@example.com';
-    }
-    setErrors(newErrors);
-    if (Object.values(newErrors).some(Boolean)) {
+      setNameError('Enter your full name');
       return;
     }
-
-    // Demo only: saved in memory. A real app would send this to the server.
-    updateUser({ name: name.trim(), email: email.trim() });
+    setSaveError('');
+    setIsSaving(true);
+    const { error } = await updateName(name);
+    setIsSaving(false);
+    if (error) {
+      setSaveError(error);
+      return;
+    }
     close();
   }
 
@@ -88,6 +79,7 @@ export default function EditProfileScreen() {
         </View>
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <FormError message={saveError} />
           <View style={styles.form}>
             <TextField
               label="Full name"
@@ -95,36 +87,31 @@ export default function EditProfileScreen() {
               value={name}
               onChangeText={(text) => {
                 setName(text);
-                setErrors((current) => ({ ...current, name: '' }));
+                setNameError('');
+                setSaveError('');
               }}
-              error={errors.name}
+              error={nameError}
               autoCapitalize="words"
               autoComplete="name"
-              returnKeyType="next"
-              onSubmitEditing={() => emailRef.current?.focus()}
-              submitBehavior="submit"
-            />
-
-            <TextField
-              ref={emailRef}
-              label="Email"
-              placeholder="you@example.com"
-              value={email}
-              onChangeText={(text) => {
-                setEmail(text);
-                setErrors((current) => ({ ...current, email: '' }));
-              }}
-              error={errors.email}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
               returnKeyType="done"
               onSubmitEditing={() => hasChanges && handleSave()}
             />
+
+            {/* Changing the sign-in email needs a confirmation email, which comes later */}
+            <View>
+              <Text style={styles.readOnlyLabel}>Email</Text>
+              <Text style={styles.readOnlyValue}>{user?.email}</Text>
+              <Text style={styles.readOnlyHint}>This is the email you sign in with.</Text>
+            </View>
           </View>
 
           <View style={styles.action}>
-            <PrimaryButton title="Save changes" onPress={handleSave} disabled={!hasChanges} />
+            <PrimaryButton
+              title="Save changes"
+              onPress={handleSave}
+              disabled={!hasChanges}
+              loading={isSaving}
+            />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -173,6 +160,21 @@ const styles = StyleSheet.create({
   },
   form: {
     gap: 16,
+  },
+  readOnlyLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: AppColors.label,
+    marginBottom: 8,
+  },
+  readOnlyValue: {
+    fontSize: 16,
+    color: AppColors.text,
+  },
+  readOnlyHint: {
+    fontSize: 13,
+    color: AppColors.textMuted,
+    marginTop: 6,
   },
   action: {
     marginTop: 32,

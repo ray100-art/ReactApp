@@ -1,0 +1,173 @@
+// Placing orders and reading them back, from the Supabase database.
+//
+// The app only sends WHAT was ordered (product ids, quantities, choices) and
+// WHERE to deliver. The database's place_order function looks up the real
+// prices, checks stock, works out delivery and totals, and saves the order.
+// The security rules let each account read only its own orders.
+
+import type { CartItem } from '@/context/cart';
+import { supabase } from '@/lib/supabase';
+
+import type { DeliveryOptionId, PaymentMethodId } from './checkout';
+import { photoFromPath, type Photo } from './shop-api';
+
+export type DeliveryAddress = {
+  fullName: string;
+  phone: string;
+  town: string;
+  details: string; // street, building, house number, landmark
+};
+
+export type OrderStatus = 'Awaiting payment' | 'Processing' | 'Shipped' | 'Delivered' | 'Cancelled';
+
+export type OrderItem = {
+  key: string;
+  productId: string;
+  title: string;
+  price: number; // the price paid
+  quantity: number;
+  options: Record<string, string>;
+  image?: Photo;
+};
+
+export type Order = {
+  id: string; // the order number shoppers see, e.g. "SK-10001"
+  createdAt: Date;
+  status: OrderStatus;
+  items: OrderItem[];
+  address: DeliveryAddress;
+  delivery: DeliveryOptionId;
+  payment: PaymentMethodId;
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+};
+
+// ---------------------------------------------------------------------------
+
+type OrderItemRow = {
+  id: number;
+  product_id: string;
+  title: string;
+  price: number;
+  quantity: number;
+  options: Record<string, string> | null;
+  image_path: string | null;
+};
+
+type OrderRow = {
+  order_number: string;
+  created_at: string;
+  status: string;
+  delivery_option: DeliveryOptionId;
+  payment_method: PaymentMethodId;
+  recipient_name: string;
+  phone: string;
+  town: string;
+  address_details: string;
+  subtotal: number;
+  delivery_fee: number;
+  total: number;
+  order_items?: OrderItemRow[];
+};
+
+const STATUS_LABELS: Record<string, OrderStatus> = {
+  pending_payment: 'Awaiting payment',
+  processing: 'Processing',
+  shipped: 'Shipped',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+};
+
+const ORDER_COLUMNS =
+  'order_number, created_at, status, delivery_option, payment_method, recipient_name, phone, town, address_details, subtotal, delivery_fee, total, ' +
+  'order_items (id, product_id, title, price, quantity, options, image_path)';
+
+function toOrder(row: OrderRow): Order {
+  return {
+    id: row.order_number,
+    createdAt: new Date(row.created_at),
+    status: STATUS_LABELS[row.status] ?? 'Processing',
+    items: (row.order_items ?? [])
+      .sort((a, b) => a.id - b.id)
+      .map((item) => ({
+        key: String(item.id),
+        productId: item.product_id,
+        title: item.title,
+        price: item.price,
+        quantity: item.quantity,
+        options: item.options ?? {},
+        image: photoFromPath(item.image_path),
+      })),
+    address: {
+      fullName: row.recipient_name,
+      phone: row.phone,
+      town: row.town,
+      details: row.address_details,
+    },
+    delivery: row.delivery_option,
+    payment: row.payment_method,
+    subtotal: row.subtotal,
+    deliveryFee: row.delivery_fee,
+    total: row.total,
+  };
+}
+
+function errorMessage(error: { message: string }) {
+  const message = error.message.toLowerCase();
+  if (message.includes('fetch') || message.includes('network')) {
+    return "Couldn't connect. Check your internet connection and try again.";
+  }
+  // place_order's own messages are written for shoppers, e.g. 'Only 3 left of "Kettle"'
+  return error.message;
+}
+
+// ---------------------------------------------------------------------------
+
+export type NewOrder = {
+  items: CartItem[];
+  address: DeliveryAddress;
+  delivery: DeliveryOptionId;
+  payment: PaymentMethodId;
+};
+
+// Returns the new order's number, or an error message to show
+export async function placeOrder(order: NewOrder): Promise<{ orderId?: string; error?: string }> {
+  const { data, error } = await supabase.rpc('place_order', {
+    p_items: order.items.map((item) => ({
+      product_id: item.productId,
+      quantity: item.quantity,
+      options: item.options,
+    })),
+    p_delivery_option: order.delivery,
+    p_payment_method: order.payment,
+    p_recipient_name: order.address.fullName,
+    p_phone: order.address.phone,
+    p_town: order.address.town,
+    p_address_details: order.address.details,
+  });
+  if (error) return { error: errorMessage(error) };
+  return { orderId: (data as { order_number: string }).order_number };
+}
+
+// The signed-in shopper's orders, newest first
+export async function getMyOrders(): Promise<Order[]> {
+  const { data, error } = await supabase
+    .from('orders')
+    .select(ORDER_COLUMNS)
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw new Error(errorMessage(error));
+  return (data as unknown as OrderRow[]).map(toOrder);
+}
+
+// One order by its number, e.g. "SK-10001" (null if it isn't theirs or doesn't exist)
+export async function getOrder(orderNumber: string): Promise<Order | null> {
+  const { data, error } = await supabase
+    .from('orders')
+    .select(ORDER_COLUMNS)
+    .eq('order_number', orderNumber)
+    .maybeSingle();
+  if (error) throw new Error(errorMessage(error));
+  return data ? toOrder(data as unknown as OrderRow) : null;
+}

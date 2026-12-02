@@ -1,29 +1,39 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppColors } from '@/constants/colors';
 
 // The main action on a screen: "Sign in", "Create account", ...
+// While `loading` is true it shows a spinner and can't be pressed again
+// (stops double sign-ups or double orders from a second tap).
 export function PrimaryButton({
   title,
   onPress,
   disabled = false,
+  loading = false,
 }: {
   title: string;
   onPress: () => void;
   disabled?: boolean;
+  loading?: boolean;
 }) {
+  const inactive = disabled || loading;
   return (
     <Pressable
       onPress={onPress}
-      disabled={disabled}
+      disabled={inactive}
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: inactive, busy: loading }}
       style={({ pressed }) => [
         styles.primary,
         pressed && styles.primaryPressed,
-        disabled && styles.primaryDisabled,
+        disabled && !loading && styles.primaryDisabled,
       ]}>
-      <Text style={styles.primaryText}>{title}</Text>
+      {loading ? (
+        <ActivityIndicator color={AppColors.white} />
+      ) : (
+        <Text style={styles.primaryText}>{title}</Text>
+      )}
     </Pressable>
   );
 }

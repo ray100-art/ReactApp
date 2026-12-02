@@ -12,10 +12,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useAuth, type User } from '@/context/auth';
+import { AppColors } from '@/constants/colors';
 
 import { TextLink } from './buttons';
-import { AppColors } from '@/constants/colors';
 
 // Go back to the login screen. If there's nothing to go back to
 // (e.g. the app was opened straight on this screen), replace it with Login.
@@ -28,22 +27,31 @@ export function goBackToLogin() {
 }
 
 // Login and Sign up can be opened with ?returnTo=/checkout (e.g. from the cart).
-// This signs the user in and then takes them there, instead of to Home.
-export function useSignInAndReturn() {
-  const { signIn } = useAuth();
+// Call continueAfterSignIn() once signed in: it takes them there instead of Home.
+export function useReturnAfterSignIn() {
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
 
   // Only follow paths inside this app ("/checkout"), never full web addresses
   const safeReturnTo = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : undefined;
 
-  function signInAndReturn(user: User) {
-    signIn(user);
+  function continueAfterSignIn() {
     if (safeReturnTo) {
       router.replace(safeReturnTo as Href);
     }
   }
 
-  return { signInAndReturn, returnTo: safeReturnTo };
+  return { continueAfterSignIn, returnTo: safeReturnTo };
+}
+
+// A red message box for problems that aren't about one field,
+// e.g. "Wrong email or password" or "Couldn't connect"
+export function FormError({ message }: { message: string }) {
+  if (!message) return null;
+  return (
+    <View style={styles.formError} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      <Text style={styles.formErrorText}>{message}</Text>
+    </View>
+  );
 }
 
 // The frame every sign-in screen sits in:
@@ -166,6 +174,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 32,
+  },
+  formError: {
+    backgroundColor: '#FEF2F2',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 16,
+  },
+  formErrorText: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: AppColors.error,
   },
   footerText: {
     fontSize: 14,

@@ -4,15 +4,30 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppScreen, goToShopHome } from '@/components/app-screen';
 import { OrderStatusBadge } from '@/components/shop/order-status';
 import { ProductImage } from '@/components/shop/product-image';
-import { EmptyState } from '@/components/shop/states';
+import { EmptyState, ErrorState, LoadingState } from '@/components/shop/states';
 import { AppColors } from '@/constants/colors';
-import { useOrders } from '@/context/orders';
+import { getMyOrders } from '@/data/orders-api';
+import { useQuery } from '@/hooks/use-query';
 import { formatDate, formatPrice } from '@/utils/format';
 
 // Every order the shopper has placed, newest first
 export default function OrdersScreen() {
-  const { orders } = useOrders();
+  const { data: orders = [], isLoading, error, retry } = useQuery(() => getMyOrders(), []);
 
+  if (isLoading) {
+    return (
+      <AppScreen title="My orders">
+        <LoadingState label="Loading your orders" />
+      </AppScreen>
+    );
+  }
+  if (error) {
+    return (
+      <AppScreen title="My orders">
+        <ErrorState message={error} onRetry={retry} />
+      </AppScreen>
+    );
+  }
   if (orders.length === 0) {
     return (
       <AppScreen title="My orders">

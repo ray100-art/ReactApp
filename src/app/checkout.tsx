@@ -1,6 +1,13 @@
 import { router } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type TextInputInstance,
+} from 'react-native';
 
 import { AppScreen, goToShopHome } from '@/components/app-screen';
 import { TextField } from '@/components/auth/text-field';
@@ -8,7 +15,6 @@ import { EmptyState } from '@/components/shop/states';
 import { AppColors } from '@/constants/colors';
 import { useAuth } from '@/context/auth';
 import { useCart } from '@/context/cart';
-import { useOrders, type DeliveryAddress } from '@/context/orders';
 import {
   deliveryOptions,
   getDeliveryFee,
@@ -16,6 +22,7 @@ import {
   type DeliveryOptionId,
   type PaymentMethodId,
 } from '@/data/checkout';
+import { placeOrder, type DeliveryAddress } from '@/data/orders-api';
 import { formatPrice } from '@/utils/format';
 import { isValidKenyanPhone } from '@/utils/validation';
 
@@ -24,7 +31,6 @@ type AddressErrors = Partial<Record<keyof DeliveryAddress, string>>;
 export default function CheckoutScreen() {
   const { user } = useAuth();
   const { items, itemCount, subtotal, allItemsShipFree, clear } = useCart();
-  const { placeOrder } = useOrders();
 
   const [address, setAddress] = useState<DeliveryAddress>({
     fullName: user?.name ?? '',
@@ -35,6 +41,8 @@ export default function CheckoutScreen() {
   const [errors, setErrors] = useState<AddressErrors>({});
   const [delivery, setDelivery] = useState<DeliveryOptionId>('standard');
   const [payment, setPayment] = useState<PaymentMethodId>('mpesa');
+  const [isPlacing, setIsPlacing] = useState(false);
+  const [orderError, setOrderError] = useState(''); // e.g. 'Only 3 left of "Kettle"'
 
   const phoneRef = useRef<TextInputInstance>(null);
   const townRef = useRef<TextInputInstance>(null);
@@ -48,7 +56,9 @@ export default function CheckoutScreen() {
     setErrors((current) => ({ ...current, [field]: '' }));
   }
 
-  function handlePlaceOrder() {
+  async function handlePlaceOrder() {
+    if (isPlacing) return; // a second tap mustn't place a second order
+    setOrderError('');
     // Check every field at once so the shopper sees everything to fix
     const newErrors: AddressErrors = {};
     if (address.fullName.trim().length < 2) newErrors.fullName = 'Enter the name of the person receiving it';
@@ -60,9 +70,10 @@ export default function CheckoutScreen() {
       return;
     }
 
-    // Demo only: no money is taken. In the payments step, M-Pesa will send a
-    // prompt to this phone and we'll only confirm the order once it's paid.
-    const order = placeOrder({
+    // The database checks prices and stock and saves the order. No money is
+    // taken yet: in the payments step, M-Pesa will send a prompt to this phone.
+    setIsPlacing(true);
+    const result = await placeOrder({
       items,
       address: {
         fullName: address.fullName.trim(),
@@ -72,13 +83,15 @@ export default function CheckoutScreen() {
       },
       delivery,
       payment,
-      subtotal,
-      deliveryFee,
-      total,
     });
+    setIsPlacing(false);
+    if (result.error || !result.orderId) {
+      setOrderError(result.error ?? 'Something went wrong. Please try again.');
+      return;
+    }
     clear();
     // replace, not push: "back" from the confirmation shouldn't return to a finished checkout
-    router.replace({ pathname: '/order/[id]', params: { id: order.id, placed: '1' } });
+    router.replace({ pathname: '/order/[id]', params: { id: result.orderId, placed: '1' } });
   }
 
   if (items.length === 0) {
@@ -96,17 +109,31 @@ export default function CheckoutScreen() {
   }
 
   const footer = (
-    <View style={styles.footer}>
-      <View>
-        <Text style={styles.footerLabel}>Total</Text>
-        <Text style={styles.footerTotal}>{formatPrice(total)}</Text>
+    <View style={styles.footerWrap}>
+      {!!orderError && (
+        <Text style={styles.orderError} accessibilityRole="alert" accessibilityLiveRegion="polite">
+          {orderError}
+        </Text>
+      )}
+      <View style={styles.footer}>
+        <View>
+          <Text style={styles.footerLabel}>Total</Text>
+          <Text style={styles.footerTotal}>{formatPrice(total)}</Text>
+        </View>
+        <Pressable
+          onPress={handlePlaceOrder}
+          disabled={isPlacing}
+          accessibilityRole="button"
+          accessibilityLabel="Place order"
+          accessibilityState={{ busy: isPlacing, disabled: isPlacing }}
+          style={({ pressed }) => [styles.placeOrder, pressed && styles.placeOrderPressed]}>
+          {isPlacing ? (
+            <ActivityIndicator color={AppColors.white} />
+          ) : (
+            <Text style={styles.placeOrderText}>Place order</Text>
+          )}
+        </Pressable>
       </View>
-      <Pressable
-        onPress={handlePlaceOrder}
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.placeOrder, pressed && styles.placeOrderPressed]}>
-        <Text style={styles.placeOrderText}>Place order</Text>
-      </Pressable>
     </View>
   );
 
@@ -355,6 +382,15 @@ const styles = StyleSheet.create({
     backgroundColor: AppColors.border,
   },
 
+  footerWrap: {
+    gap: 8,
+  },
+  orderError: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: AppColors.error,
+    textAlign: 'center',
+  },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -372,6 +408,7 @@ const styles = StyleSheet.create({
   },
   placeOrder: {
     height: 50,
+    minWidth: 150,
     paddingHorizontal: 28,
     borderRadius: 25,
     backgroundColor: AppColors.primary,

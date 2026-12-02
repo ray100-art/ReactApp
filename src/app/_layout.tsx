@@ -4,7 +4,6 @@ import * as SplashScreen from 'expo-splash-screen';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { AuthProvider, useAuth } from '@/context/auth';
 import { CartProvider } from '@/context/cart';
-import { OrdersProvider } from '@/context/orders';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -12,13 +11,11 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <CartProvider>
-        <OrdersProvider>
           {/* The shop is designed in light colours for now (dark mode comes later) */}
           <ThemeProvider value={DefaultTheme}>
             <AnimatedSplashOverlay />
             <RootNavigator />
           </ThemeProvider>
-        </OrdersProvider>
       </CartProvider>
     </AuthProvider>
   );
@@ -26,7 +23,7 @@ export default function RootLayout() {
 
 // Decides which screens the user is allowed to see
 function RootNavigator() {
-  const { isSignedIn } = useAuth();
+  const { isSignedIn, isLoading } = useAuth();
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
@@ -38,12 +35,14 @@ function RootNavigator() {
 
       {/* Login / sign up only while signed out. Signing in closes them and
           returns you to where you were (e.g. the cart). */}
-      <Stack.Protected guard={!isSignedIn}>
+      {/* While we're still checking for a saved sign-in (isLoading), nobody is
+          redirected yet, so reopening the app on My orders doesn't bounce to Login. */}
+      <Stack.Protected guard={!isSignedIn || isLoading}>
         <Stack.Screen name="(auth)" options={{ presentation: 'modal' }} />
       </Stack.Protected>
 
       {/* Your account's screens need you signed in; otherwise you're sent to Login */}
-      <Stack.Protected guard={isSignedIn} redirectTo="/login">
+      <Stack.Protected guard={isSignedIn || isLoading} redirectTo="/login">
         <Stack.Screen name="checkout" />
         <Stack.Screen name="orders" />
         <Stack.Screen name="order/[id]" />

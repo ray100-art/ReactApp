@@ -1,9 +1,10 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { OrderStatus } from '@/context/orders';
+import type { OrderStatus } from '@/data/orders-api';
 
 // Colour per order status, with the word always shown (never colour alone)
 const looks: Record<OrderStatus, { bg: string; fg: string }> = {
+  'Awaiting payment': { bg: '#FEE2E2', fg: '#991B1B' },
   Processing: { bg: '#FEF3C7', fg: '#92400E' },
   Shipped: { bg: '#DBEAFE', fg: '#1E40AF' },
   Delivered: { bg: '#DCFCE7', fg: '#166534' },

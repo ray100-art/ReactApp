@@ -1,24 +1,29 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { StyleSheet, View, type TextInputInstance } from 'react-native';
 
 import {
   AuthFooter,
   AuthHeader,
   AuthScreen,
-  useSignInAndReturn,
+  FormError,
+  useReturnAfterSignIn,
 } from '@/components/auth/auth-screen';
-import { GoogleButton, OrDivider, PrimaryButton, TextLink } from '@/components/auth/buttons';
+import { PrimaryButton, TextLink } from '@/components/auth/buttons';
+import { SokoniLogo } from '@/components/brand';
 import { TextField } from '@/components/auth/text-field';
-import { AppColors } from '@/constants/colors';
+import { useAuth } from '@/context/auth';
 import { isValidEmail } from '@/utils/validation';
 
 export default function LoginScreen() {
-  const { signInAndReturn, returnTo } = useSignInAndReturn();
+  const { signIn } = useAuth();
+  const { continueAfterSignIn, returnTo } = useReturnAfterSignIn();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [emailError, setEmailError] = useState('');
+  const [formError, setFormError] = useState(''); // e.g. "Wrong email or password"
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Lets the keyboard's "Next" key jump from email to password
   const passwordRef = useRef<TextInputInstance>(null);
@@ -26,21 +31,21 @@ export default function LoginScreen() {
   // The Sign in button only works once both fields have something in them
   const canSubmit = email.length > 0 && password.length > 0;
 
-  function handleSignIn() {
+  async function handleSignIn() {
+    if (isSubmitting) return;
     if (!isValidEmail(email)) {
       setEmailError('Enter a valid email address, like name@example.com');
       return;
     }
-    // Demo only: any valid email and password signs you in.
-    // We'll check real accounts once we connect a sign-in service.
-    // A real service would also send back the person's name; for now
-    // we leave it blank and Profile asks them to add it.
-    signInAndReturn({ name: '', email: email.trim() });
-  }
-
-  function handleGoogle() {
-    // Demo only: real Google sign-in comes in a later lesson
-    signInAndReturn({ name: '', email: '' });
+    setFormError('');
+    setIsSubmitting(true);
+    const { error } = await signIn(email, password); // checks the account in Supabase
+    setIsSubmitting(false);
+    if (error) {
+      setFormError(error);
+      return;
+    }
+    continueAfterSignIn();
   }
 
   function openForgotPassword() {
@@ -52,15 +57,14 @@ export default function LoginScreen() {
   return (
     // Show a back arrow when Login was opened from the shop (e.g. from the cart)
     <AuthScreen showBack={router.canGoBack()}>
-      {/* Sokoni logo placeholder: swap for a real logo image later */}
       <View style={styles.logo}>
-        <Text style={styles.logoText}>S</Text>
+        <SokoniLogo size={44} />
       </View>
 
       <AuthHeader title="Welcome back" subtitle="Sign in to your account to continue" />
 
-      <GoogleButton label="Continue with Google" onPress={handleGoogle} />
-      <OrDivider />
+      {/* "Continue with Google" comes back once Google sign-in is set up in Supabase */}
+      <FormError message={formError} />
 
       <View style={styles.form}>
         <TextField
@@ -70,6 +74,7 @@ export default function LoginScreen() {
           onChangeText={(text) => {
             setEmail(text);
             setEmailError(''); // clear the error as soon as they start fixing it
+            setFormError('');
           }}
           error={emailError}
           keyboardType="email-address"
@@ -86,7 +91,10 @@ export default function LoginScreen() {
           labelAccessory={<TextLink title="Forgot password?" onPress={openForgotPassword} />}
           placeholder="Enter your password"
           value={password}
-          onChangeText={setPassword}
+          onChangeText={(text) => {
+            setPassword(text);
+            setFormError('');
+          }}
           isPassword
           autoComplete="password"
           returnKeyType="go"
@@ -95,7 +103,12 @@ export default function LoginScreen() {
       </View>
 
       <View style={styles.action}>
-        <PrimaryButton title="Sign in" onPress={handleSignIn} disabled={!canSubmit} />
+        <PrimaryButton
+          title="Sign in"
+          onPress={handleSignIn}
+          disabled={!canSubmit}
+          loading={isSubmitting}
+        />
       </View>
 
       <AuthFooter
@@ -109,18 +122,8 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   logo: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    backgroundColor: AppColors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 24,
-  },
-  logoText: {
-    color: AppColors.white,
-    fontSize: 26,
-    fontWeight: '800',
+    alignSelf: 'flex-start',
+    marginBottom: 28,
   },
   form: {
     gap: 16,

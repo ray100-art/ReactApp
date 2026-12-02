@@ -5,19 +5,33 @@ import { AppScreen, goToShopHome } from '@/components/app-screen';
 import { Icon } from '@/components/icon';
 import { OrderStatusBadge } from '@/components/shop/order-status';
 import { ProductImage } from '@/components/shop/product-image';
-import { EmptyState } from '@/components/shop/states';
+import { EmptyState, ErrorState, LoadingState } from '@/components/shop/states';
 import { AppColors } from '@/constants/colors';
-import { useOrders } from '@/context/orders';
 import { deliveryOptions, paymentMethods } from '@/data/checkout';
+import { getOrder } from '@/data/orders-api';
+import { useQuery } from '@/hooks/use-query';
 import { formatDate, formatPrice } from '@/utils/format';
 
-// One order, e.g. /order/SK-48213. Straight after checkout it's opened
+// One order, e.g. /order/SK-10001. Straight after checkout it's opened
 // with ?placed=1, which adds the "Thank you" banner at the top.
 export default function OrderScreen() {
   const { id, placed } = useLocalSearchParams<{ id: string; placed?: string }>();
-  const { getOrder } = useOrders();
-  const order = getOrder(id);
+  const { data: order, isLoading, error, retry } = useQuery(() => getOrder(id), [id]);
 
+  if (isLoading) {
+    return (
+      <AppScreen title="Order">
+        <LoadingState label="Loading order" />
+      </AppScreen>
+    );
+  }
+  if (error) {
+    return (
+      <AppScreen title="Order">
+        <ErrorState message={error} onRetry={retry} />
+      </AppScreen>
+    );
+  }
   if (!order) {
     return (
       <AppScreen title="Order">
