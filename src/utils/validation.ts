@@ -16,3 +16,9 @@ export function getPasswordError(password: string) {
   }
   return '';
 }
+
+// Kenyan mobile numbers: 07XX XXX XXX, 01XX XXX XXX, or the same with +254 / 254
+export function isValidKenyanPhone(phone: string) {
+  const digits = phone.replace(/[\s-]/g, '');
+  return /^(?:\+?254|0)[17]\d{8}$/.test(digits);
+}

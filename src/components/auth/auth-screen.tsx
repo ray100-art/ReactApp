@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
 import {
@@ -12,8 +12,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useAuth, type User } from '@/context/auth';
+
 import { TextLink } from './buttons';
-import { AuthColors } from './theme';
+import { AppColors } from '@/constants/colors';
 
 // Go back to the login screen. If there's nothing to go back to
 // (e.g. the app was opened straight on this screen), replace it with Login.
@@ -23,6 +25,25 @@ export function goBackToLogin() {
   } else {
     router.replace('/login');
   }
+}
+
+// Login and Sign up can be opened with ?returnTo=/checkout (e.g. from the cart).
+// This signs the user in and then takes them there, instead of to Home.
+export function useSignInAndReturn() {
+  const { signIn } = useAuth();
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
+
+  // Only follow paths inside this app ("/checkout"), never full web addresses
+  const safeReturnTo = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : undefined;
+
+  function signInAndReturn(user: User) {
+    signIn(user);
+    if (safeReturnTo) {
+      router.replace(safeReturnTo as Href);
+    }
+  }
+
+  return { signInAndReturn, returnTo: safeReturnTo };
 }
 
 // The frame every sign-in screen sits in:
@@ -95,7 +116,7 @@ export function AuthFooter({
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: AuthColors.white,
+    backgroundColor: AppColors.white,
   },
   flex: {
     flex: 1,
@@ -112,11 +133,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   backButtonPressed: {
-    backgroundColor: AuthColors.inputBg,
+    backgroundColor: AppColors.inputBg,
   },
   backIcon: {
     fontSize: 24,
-    color: AuthColors.text,
+    color: AppColors.text,
   },
   content: {
     flexGrow: 1,
@@ -131,13 +152,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 30,
     fontWeight: '700',
-    color: AuthColors.text,
+    color: AppColors.text,
     letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: 16,
     lineHeight: 22,
-    color: AuthColors.textMuted,
+    color: AppColors.textMuted,
   },
   footer: {
     flexDirection: 'row',
@@ -148,6 +169,6 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: 14,
-    color: AuthColors.textMuted,
+    color: AppColors.textMuted,
   },
 });

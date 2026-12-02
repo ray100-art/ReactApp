@@ -1,0 +1,389 @@
+import { router } from 'expo-router';
+import { useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+
+import { AppScreen, goToShopHome } from '@/components/app-screen';
+import { TextField } from '@/components/auth/text-field';
+import { EmptyState } from '@/components/shop/states';
+import { AppColors } from '@/constants/colors';
+import { useAuth } from '@/context/auth';
+import { useCart } from '@/context/cart';
+import { useOrders, type DeliveryAddress } from '@/context/orders';
+import {
+  deliveryOptions,
+  getDeliveryFee,
+  paymentMethods,
+  type DeliveryOptionId,
+  type PaymentMethodId,
+} from '@/data/checkout';
+import { formatPrice } from '@/utils/format';
+import { isValidKenyanPhone } from '@/utils/validation';
+
+type AddressErrors = Partial<Record<keyof DeliveryAddress, string>>;
+
+export default function CheckoutScreen() {
+  const { user } = useAuth();
+  const { items, itemCount, subtotal, allItemsShipFree, clear } = useCart();
+  const { placeOrder } = useOrders();
+
+  const [address, setAddress] = useState<DeliveryAddress>({
+    fullName: user?.name ?? '',
+    phone: '',
+    town: '',
+    details: '',
+  });
+  const [errors, setErrors] = useState<AddressErrors>({});
+  const [delivery, setDelivery] = useState<DeliveryOptionId>('standard');
+  const [payment, setPayment] = useState<PaymentMethodId>('mpesa');
+
+  const phoneRef = useRef<TextInputInstance>(null);
+  const townRef = useRef<TextInputInstance>(null);
+  const detailsRef = useRef<TextInputInstance>(null);
+
+  const deliveryFee = getDeliveryFee(delivery, subtotal, allItemsShipFree);
+  const total = subtotal + deliveryFee;
+
+  function update(field: keyof DeliveryAddress, value: string) {
+    setAddress((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: '' }));
+  }
+
+  function handlePlaceOrder() {
+    // Check every field at once so the shopper sees everything to fix
+    const newErrors: AddressErrors = {};
+    if (address.fullName.trim().length < 2) newErrors.fullName = 'Enter the name of the person receiving it';
+    if (!isValidKenyanPhone(address.phone)) newErrors.phone = 'Enter a Kenyan mobile number, like 0712 345 678';
+    if (address.town.trim().length < 2) newErrors.town = 'Enter your town or city';
+    if (address.details.trim().length < 5) newErrors.details = 'Add the street, building or a landmark so the rider can find you';
+    setErrors(newErrors);
+    if (Object.values(newErrors).some(Boolean)) {
+      return;
+    }
+
+    // Demo only: no money is taken. In the payments step, M-Pesa will send a
+    // prompt to this phone and we'll only confirm the order once it's paid.
+    const order = placeOrder({
+      items,
+      address: {
+        fullName: address.fullName.trim(),
+        phone: address.phone.trim(),
+        town: address.town.trim(),
+        details: address.details.trim(),
+      },
+      delivery,
+      payment,
+      subtotal,
+      deliveryFee,
+      total,
+    });
+    clear();
+    // replace, not push: "back" from the confirmation shouldn't return to a finished checkout
+    router.replace({ pathname: '/order/[id]', params: { id: order.id, placed: '1' } });
+  }
+
+  if (items.length === 0) {
+    return (
+      <AppScreen title="Checkout">
+        <EmptyState
+          emoji="🛒"
+          title="Your cart is empty"
+          body="Add something to your cart before checking out."
+          actionLabel="Start shopping"
+          onAction={goToShopHome}
+        />
+      </AppScreen>
+    );
+  }
+
+  const footer = (
+    <View style={styles.footer}>
+      <View>
+        <Text style={styles.footerLabel}>Total</Text>
+        <Text style={styles.footerTotal}>{formatPrice(total)}</Text>
+      </View>
+      <Pressable
+        onPress={handlePlaceOrder}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.placeOrder, pressed && styles.placeOrderPressed]}>
+        <Text style={styles.placeOrderText}>Place order</Text>
+      </Pressable>
+    </View>
+  );
+
+  return (
+    <AppScreen title="Checkout" footer={footer}>
+      <Section title="Delivery address">
+        <TextField
+          label="Full name"
+          placeholder="Who will receive it"
+          value={address.fullName}
+          onChangeText={(text) => update('fullName', text)}
+          error={errors.fullName}
+          autoCapitalize="words"
+          autoComplete="name"
+          returnKeyType="next"
+          onSubmitEditing={() => phoneRef.current?.focus()}
+          submitBehavior="submit"
+        />
+        <TextField
+          ref={phoneRef}
+          label="Phone number"
+          placeholder="0712 345 678"
+          hint="The rider will call this number"
+          value={address.phone}
+          onChangeText={(text) => update('phone', text)}
+          error={errors.phone}
+          keyboardType="phone-pad"
+          autoComplete="tel"
+          returnKeyType="next"
+          onSubmitEditing={() => townRef.current?.focus()}
+          submitBehavior="submit"
+        />
+        <TextField
+          ref={townRef}
+          label="Town or city"
+          placeholder="e.g. Nairobi"
+          value={address.town}
+          onChangeText={(text) => update('town', text)}
+          error={errors.town}
+          autoCapitalize="words"
+          returnKeyType="next"
+          onSubmitEditing={() => detailsRef.current?.focus()}
+          submitBehavior="submit"
+        />
+        <TextField
+          ref={detailsRef}
+          label="Street, building and landmark"
+          placeholder="e.g. Moi Avenue, Hazina Towers, 3rd floor"
+          value={address.details}
+          onChangeText={(text) => update('details', text)}
+          error={errors.details}
+          autoComplete="street-address"
+          returnKeyType="done"
+        />
+      </Section>
+
+      <Section title="Delivery">
+        {deliveryOptions.map((option) => {
+          const fee = getDeliveryFee(option.id, subtotal, allItemsShipFree);
+          return (
+            <RadioCard
+              key={option.id}
+              selected={delivery === option.id}
+              onPress={() => setDelivery(option.id)}
+              title={option.name}
+              detail={option.days}
+              trailing={fee === 0 ? 'Free' : formatPrice(fee)}
+            />
+          );
+        })}
+      </Section>
+
+      <Section title="Payment">
+        {paymentMethods.map((method) => (
+          <RadioCard
+            key={method.id}
+            selected={payment === method.id}
+            onPress={() => setPayment(method.id)}
+            title={method.name}
+            detail={method.detail}
+          />
+        ))}
+        <View style={styles.notice}>
+          <Text style={styles.noticeText}>
+            Test mode: payments aren&apos;t connected yet, so placing an order won&apos;t charge you.
+          </Text>
+        </View>
+      </Section>
+
+      <Section title="Order summary">
+        <SummaryRow label={`Items (${itemCount})`} value={formatPrice(subtotal)} />
+        <SummaryRow label="Delivery" value={deliveryFee === 0 ? 'Free' : formatPrice(deliveryFee)} />
+        <View style={styles.divider} />
+        <SummaryRow label="Total" value={formatPrice(total)} bold />
+      </Section>
+    </AppScreen>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+// A tappable card with a round radio dot; one per choice
+function RadioCard({
+  selected,
+  onPress,
+  title,
+  detail,
+  trailing,
+}: {
+  selected: boolean;
+  onPress: () => void;
+  title: string;
+  detail: string;
+  trailing?: string;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      style={[styles.radioCard, selected && styles.radioCardSelected]}>
+      <View style={[styles.radio, selected && styles.radioSelected]}>
+        {selected && <View style={styles.radioDot} />}
+      </View>
+      <View style={styles.radioBody}>
+        <Text style={styles.radioTitle}>{title}</Text>
+        <Text style={styles.radioDetail}>{detail}</Text>
+      </View>
+      {trailing && <Text style={styles.radioTrailing}>{trailing}</Text>}
+    </Pressable>
+  );
+}
+
+function SummaryRow({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
+  return (
+    <View style={styles.summaryRow}>
+      <Text style={[styles.summaryLabel, bold && styles.summaryBold]}>{label}</Text>
+      <Text style={[styles.summaryValue, bold && styles.summaryBold]}>{value}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: {
+    backgroundColor: AppColors.white,
+    borderRadius: 16,
+    padding: 16,
+    gap: 14,
+  },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: AppColors.text,
+  },
+
+  radioCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    borderRadius: 12,
+    padding: 14,
+  },
+  radioCardSelected: {
+    borderColor: AppColors.primary,
+    borderWidth: 2,
+    backgroundColor: AppColors.primarySoft,
+  },
+  radio: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: AppColors.placeholder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioSelected: {
+    borderColor: AppColors.primary,
+  },
+  radioDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: AppColors.primary,
+  },
+  radioBody: {
+    flex: 1,
+    gap: 2,
+  },
+  radioTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: AppColors.text,
+  },
+  radioDetail: {
+    fontSize: 13,
+    color: AppColors.textMuted,
+  },
+  radioTrailing: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: AppColors.text,
+  },
+
+  notice: {
+    backgroundColor: '#FFFBEB',
+    borderRadius: 10,
+    padding: 12,
+  },
+  noticeText: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: '#92400E',
+  },
+
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  summaryLabel: {
+    fontSize: 15,
+    color: AppColors.label,
+  },
+  summaryValue: {
+    fontSize: 15,
+    color: AppColors.text,
+  },
+  summaryBold: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: AppColors.text,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: AppColors.border,
+  },
+
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 16,
+  },
+  footerLabel: {
+    fontSize: 13,
+    color: AppColors.textMuted,
+  },
+  footerTotal: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: AppColors.text,
+  },
+  placeOrder: {
+    height: 50,
+    paddingHorizontal: 28,
+    borderRadius: 25,
+    backgroundColor: AppColors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  placeOrderPressed: {
+    backgroundColor: AppColors.primaryPressed,
+  },
+  placeOrderText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: AppColors.white,
+  },
+});

@@ -1,6 +1,6 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { AuthColors } from './theme';
+import { AppColors } from '@/constants/colors';
 
 // The main action on a screen: "Sign in", "Create account", ...
 export function PrimaryButton({
@@ -71,18 +71,18 @@ const styles = StyleSheet.create({
   primary: {
     height: 52,
     borderRadius: 12,
-    backgroundColor: AuthColors.primary,
+    backgroundColor: AppColors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   primaryPressed: {
-    backgroundColor: AuthColors.primaryPressed,
+    backgroundColor: AppColors.primaryPressed,
   },
   primaryDisabled: {
     opacity: 0.5,
   },
   primaryText: {
-    color: AuthColors.white,
+    color: AppColors.white,
     fontSize: 16,
     fontWeight: '600',
   },
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   link: {
     fontSize: 14,
     fontWeight: '600',
-    color: AuthColors.primary,
+    color: AppColors.primary,
   },
 
   divider: {
@@ -126,10 +126,10 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: AuthColors.border,
+    backgroundColor: AppColors.border,
   },
   dividerText: {
     fontSize: 14,
-    color: AuthColors.textMuted,
+    color: AppColors.textMuted,
   },
 });

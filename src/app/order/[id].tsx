@@ -1,0 +1,213 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { AppScreen, goToShopHome } from '@/components/app-screen';
+import { OrderStatusBadge } from '@/components/shop/order-status';
+import { ProductImage } from '@/components/shop/product-image';
+import { EmptyState } from '@/components/shop/states';
+import { AppColors } from '@/constants/colors';
+import { useOrders } from '@/context/orders';
+import { deliveryOptions, paymentMethods } from '@/data/checkout';
+import { formatDate, formatPrice } from '@/utils/format';
+
+// One order, e.g. /order/SK-48213. Straight after checkout it's opened
+// with ?placed=1, which adds the "Thank you" banner at the top.
+export default function OrderScreen() {
+  const { id, placed } = useLocalSearchParams<{ id: string; placed?: string }>();
+  const { getOrder } = useOrders();
+  const order = getOrder(id);
+
+  if (!order) {
+    return (
+      <AppScreen title="Order">
+        <EmptyState
+          emoji="🤔"
+          title="Order not found"
+          body="We couldn't find this order. It may belong to a different account."
+          actionLabel="See my orders"
+          onAction={() => router.replace('/orders')}
+        />
+      </AppScreen>
+    );
+  }
+
+  const delivery = deliveryOptions.find((d) => d.id === order.delivery);
+  const payment = paymentMethods.find((p) => p.id === order.payment);
+
+  return (
+    <AppScreen title={`Order ${order.id}`}>
+      {placed === '1' && (
+        <View style={styles.thanks} accessibilityLiveRegion="polite">
+          <Text style={styles.thanksEmoji}>🎉</Text>
+          <Text style={styles.thanksTitle}>Thank you, your order is in!</Text>
+          <Text style={styles.thanksBody}>
+            We&apos;ll call {order.address.phone} when it&apos;s on the way. Expected delivery:{' '}
+            {delivery?.days}.
+          </Text>
+          <Pressable
+            onPress={goToShopHome}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>
+            <Text style={styles.buttonText}>Continue shopping</Text>
+          </Pressable>
+        </View>
+      )}
+
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <Text style={styles.label}>Placed on {formatDate(order.createdAt)}</Text>
+          <OrderStatusBadge status={order.status} />
+        </View>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Items</Text>
+        {order.items.map((item) => (
+          <View key={item.key} style={styles.item}>
+            <ProductImage emoji={item.emoji} color={item.color} size={26} style={styles.thumb} />
+            <View style={styles.itemBody}>
+              <Text style={styles.itemTitle} numberOfLines={2}>
+                {item.title}
+              </Text>
+              {Object.keys(item.options).length > 0 && (
+                <Text style={styles.muted}>
+                  {Object.entries(item.options)
+                    .map(([name, value]) => `${name}: ${value}`)
+                    .join(' · ')}
+                </Text>
+              )}
+              <Text style={styles.muted}>
+                {item.quantity} × {formatPrice(item.price)}
+              </Text>
+            </View>
+          </View>
+        ))}
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Delivery to</Text>
+        <Text style={styles.body}>{order.address.fullName}</Text>
+        <Text style={styles.body}>{order.address.phone}</Text>
+        <Text style={styles.body}>
+          {order.address.details}, {order.address.town}
+        </Text>
+        <Text style={styles.muted}>
+          {delivery?.name} ({delivery?.days})
+        </Text>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Payment</Text>
+        <Text style={styles.body}>{payment?.name}</Text>
+        <View style={styles.row}>
+          <Text style={styles.label}>Items</Text>
+          <Text style={styles.body}>{formatPrice(order.subtotal)}</Text>
+        </View>
+        <View style={styles.row}>
+          <Text style={styles.label}>Delivery</Text>
+          <Text style={styles.body}>
+            {order.deliveryFee === 0 ? 'Free' : formatPrice(order.deliveryFee)}
+          </Text>
+        </View>
+        <View style={styles.row}>
+          <Text style={styles.totalLabel}>Total</Text>
+          <Text style={styles.totalLabel}>{formatPrice(order.total)}</Text>
+        </View>
+      </View>
+    </AppScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  thanks: {
+    backgroundColor: AppColors.primarySoft,
+    borderRadius: 16,
+    padding: 20,
+    alignItems: 'center',
+    gap: 6,
+  },
+  thanksEmoji: {
+    fontSize: 40,
+  },
+  thanksTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: AppColors.text,
+    textAlign: 'center',
+  },
+  thanksBody: {
+    fontSize: 15,
+    lineHeight: 21,
+    color: AppColors.label,
+    textAlign: 'center',
+  },
+  button: {
+    marginTop: 10,
+    height: 46,
+    paddingHorizontal: 24,
+    borderRadius: 23,
+    backgroundColor: AppColors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonPressed: {
+    backgroundColor: AppColors.primaryPressed,
+  },
+  buttonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: AppColors.white,
+  },
+  card: {
+    backgroundColor: AppColors.white,
+    borderRadius: 16,
+    padding: 16,
+    gap: 8,
+  },
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: AppColors.text,
+    marginBottom: 2,
+  },
+  label: {
+    fontSize: 15,
+    color: AppColors.label,
+  },
+  body: {
+    fontSize: 15,
+    color: AppColors.text,
+  },
+  muted: {
+    fontSize: 13,
+    color: AppColors.textMuted,
+  },
+  totalLabel: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: AppColors.text,
+  },
+  item: {
+    flexDirection: 'row',
+    gap: 12,
+    paddingVertical: 4,
+  },
+  thumb: {
+    width: 56,
+    height: 56,
+    borderRadius: 8,
+  },
+  itemBody: {
+    flex: 1,
+    gap: 2,
+  },
+  itemTitle: {
+    fontSize: 14,
+    color: AppColors.text,
+  },
+});

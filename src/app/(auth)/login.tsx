@@ -2,15 +2,19 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 
-import { AuthFooter, AuthHeader, AuthScreen } from '@/components/auth/auth-screen';
+import {
+  AuthFooter,
+  AuthHeader,
+  AuthScreen,
+  useSignInAndReturn,
+} from '@/components/auth/auth-screen';
 import { GoogleButton, OrDivider, PrimaryButton, TextLink } from '@/components/auth/buttons';
 import { TextField } from '@/components/auth/text-field';
-import { AuthColors } from '@/components/auth/theme';
-import { useAuth } from '@/context/auth';
+import { AppColors } from '@/constants/colors';
 import { isValidEmail } from '@/utils/validation';
 
 export default function LoginScreen() {
-  const { signIn } = useAuth();
+  const { signInAndReturn, returnTo } = useSignInAndReturn();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -31,12 +35,12 @@ export default function LoginScreen() {
     // We'll check real accounts once we connect a sign-in service.
     // A real service would also send back the person's name; for now
     // we leave it blank and Profile asks them to add it.
-    signIn({ name: '', email: email.trim() });
+    signInAndReturn({ name: '', email: email.trim() });
   }
 
   function handleGoogle() {
     // Demo only: real Google sign-in comes in a later lesson
-    signIn({ name: '', email: '' });
+    signInAndReturn({ name: '', email: '' });
   }
 
   function openForgotPassword() {
@@ -46,10 +50,11 @@ export default function LoginScreen() {
   }
 
   return (
-    <AuthScreen>
-      {/* Logo placeholder: swap for your app's logo */}
+    // Show a back arrow when Login was opened from the shop (e.g. from the cart)
+    <AuthScreen showBack={router.canGoBack()}>
+      {/* Sokoni logo placeholder: swap for a real logo image later */}
       <View style={styles.logo}>
-        <Text style={styles.logoText}>A</Text>
+        <Text style={styles.logoText}>S</Text>
       </View>
 
       <AuthHeader title="Welcome back" subtitle="Sign in to your account to continue" />
@@ -96,7 +101,7 @@ export default function LoginScreen() {
       <AuthFooter
         text="Don't have an account?"
         linkTitle="Sign up"
-        onPress={() => router.push('/signup')}
+        onPress={() => router.push({ pathname: '/signup', params: returnTo ? { returnTo } : {} })}
       />
     </AuthScreen>
   );
@@ -107,13 +112,13 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 16,
-    backgroundColor: AuthColors.primary,
+    backgroundColor: AppColors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 24,
   },
   logoText: {
-    color: AuthColors.white,
+    color: AppColors.white,
     fontSize: 26,
     fontWeight: '800',
   },

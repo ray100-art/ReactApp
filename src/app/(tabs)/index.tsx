@@ -1,186 +1,274 @@
-import { router, type Href } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppScreen } from '@/components/app-screen';
-import { AuthColors } from '@/components/auth/theme';
-import { Avatar } from '@/components/avatar';
+import { Price } from '@/components/shop/price';
+import { ProductGrid } from '@/components/shop/product-card';
+import { ProductImage } from '@/components/shop/product-image';
+import { ErrorState, LoadingState } from '@/components/shop/states';
+import { AppColors } from '@/constants/colors';
 import { useAuth } from '@/context/auth';
-import { getFirstName, getGreeting } from '@/utils/user';
+import { getCategories, getProducts } from '@/data/shop-api';
+import { useQuery } from '@/hooks/use-query';
+import { getFirstName } from '@/utils/user';
 
 export default function HomeScreen() {
   const { user } = useAuth();
-  const name = user?.name ?? '';
-  const firstName = getFirstName(name);
+  const firstName = getFirstName(user?.name ?? '');
 
-  const today = new Date().toLocaleDateString(undefined, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
+  const categories = useQuery(() => getCategories(), []);
+  const deals = useQuery(() => getProducts({ flashDealsOnly: true }), []);
+  const allProducts = useQuery(() => getProducts(), []);
 
   return (
-    <AppScreen>
-      {/* Greeting + avatar. Tapping the avatar opens Profile. */}
-      <View style={styles.header}>
-        <View style={styles.headerText}>
-          <Text style={styles.date}>{today}</Text>
-          <Text style={styles.greeting} accessibilityRole="header">
-            {firstName ? `${getGreeting()}, ${firstName}` : getGreeting()}
-          </Text>
-        </View>
+    <AppScreen inTabs>
+      {/* Brand + search. The search bar is a button that opens the Search screen. */}
+      <View style={styles.top}>
+        {/* On the web the top bar already shows the Sokoni name */}
+        {Platform.OS !== 'web' && (
+          <View style={styles.brandRow}>
+            <Text style={styles.brand} accessibilityRole="header">
+              Sokoni
+            </Text>
+            {!!firstName && <Text style={styles.hello}>Hi, {firstName}</Text>}
+          </View>
+        )}
         <Pressable
-          onPress={() => router.navigate('/profile')}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Open your profile">
-          <Avatar name={name} size={48} />
+          onPress={() => router.push('/search')}
+          accessibilityRole="search"
+          accessibilityLabel="Search products"
+          style={styles.searchBar}>
+          <Text style={styles.searchIcon}>🔍</Text>
+          <Text style={styles.searchPlaceholder}>Search phones, shoes, kettles…</Text>
         </Pressable>
       </View>
 
-      {/* Only shown until they've told us their name */}
-      {!name && (
-        <View style={styles.banner}>
-          <Text style={styles.bannerTitle}>What should we call you?</Text>
-          <Text style={styles.bannerBody}>
-            Tell us your name and we&apos;ll greet you properly. It only takes a few seconds.
-          </Text>
-          <Pressable
-            onPress={() => router.push('/edit-profile')}
-            hitSlop={8}
-            accessibilityRole="button"
-            style={styles.bannerAction}>
-            <Text style={styles.bannerLink}>Add name</Text>
-          </Pressable>
-        </View>
+      {/* Category shortcuts, scroll sideways */}
+      {categories.data && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoryRow}>
+          {categories.data.map((category) => (
+            <Pressable
+              key={category.id}
+              onPress={() =>
+                router.push({ pathname: '/category/[id]', params: { id: category.id } })
+              }
+              accessibilityRole="button"
+              style={styles.categoryItem}>
+              <View style={[styles.categoryIcon, { backgroundColor: category.color }]}>
+                <Text style={styles.categoryEmoji}>{category.emoji}</Text>
+              </View>
+              <Text style={styles.categoryName} numberOfLines={2}>
+                {category.name}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
       )}
 
+      {/* Flash deals: today's biggest discounts, with a countdown to midnight */}
+      <View style={styles.dealsCard}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.dealsTitle}>⚡ Flash Deals</Text>
+          <Countdown />
+        </View>
+        {deals.isLoading ? (
+          <LoadingState label="Loading deals" />
+        ) : deals.error ? (
+          <ErrorState message={deals.error} onRetry={deals.retry} />
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.dealsRow}>
+            {deals.data?.map((product) => (
+              <Pressable
+                key={product.id}
+                onPress={() =>
+                  router.push({ pathname: '/product/[id]', params: { id: product.id } })
+                }
+                accessibilityRole="button"
+                accessibilityLabel={product.title}
+                style={styles.dealItem}>
+                <ProductImage
+                  emoji={product.emoji}
+                  color={product.color}
+                  size={44}
+                  style={styles.dealImage}
+                />
+                <Price price={product.price} originalPrice={product.originalPrice} />
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
+      </View>
+
+      {/* Everything else */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Quick links</Text>
-        <ActionCard
-          title="Your profile"
-          description="See and edit your name and email"
-          href="/profile"
-        />
-        <ActionCard
-          title="Explore"
-          description="Learn what this app is built with"
-          href="/explore"
-        />
+        <Text style={styles.sectionTitle}>More to love</Text>
+        {allProducts.isLoading ? (
+          <LoadingState label="Loading products" />
+        ) : allProducts.error ? (
+          <ErrorState message={allProducts.error} onRetry={allProducts.retry} />
+        ) : (
+          <ProductGrid products={allProducts.data ?? []} />
+        )}
       </View>
     </AppScreen>
   );
 }
 
-// A tappable white card that switches to another tab
-function ActionCard({
-  title,
-  description,
-  href,
-}: {
-  title: string;
-  description: string;
-  href: Href;
-}) {
+// "Ends in 05:12:48", ticking every second until midnight
+function Countdown() {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const midnight = new Date(now);
+  midnight.setHours(24, 0, 0, 0);
+  const secondsLeft = Math.max(0, Math.floor((midnight.getTime() - now.getTime()) / 1000));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const hours = pad(Math.floor(secondsLeft / 3600));
+  const minutes = pad(Math.floor((secondsLeft % 3600) / 60));
+  const seconds = pad(secondsLeft % 60);
+
   return (
-    <Pressable
-      onPress={() => router.navigate(href)}
-      accessibilityRole="button"
-      accessibilityHint={description}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
-      <View style={styles.cardText}>
-        <Text style={styles.cardTitle}>{title}</Text>
-        <Text style={styles.cardDescription}>{description}</Text>
-      </View>
-      <Text style={styles.chevron}>›</Text>
-    </Pressable>
+    <View style={styles.countdown}>
+      <Text style={styles.countdownLabel}>Ends in</Text>
+      <Text
+        style={styles.countdownTime}
+        accessibilityLabel={`${hours} hours ${minutes} minutes left`}>
+        {hours}:{minutes}:{seconds}
+      </Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
+  top: {
+    gap: 12,
+  },
+  brandRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
   },
-  headerText: {
-    flex: 1,
-    gap: 4,
-  },
-  date: {
-    fontSize: 14,
-    color: AuthColors.textMuted,
-  },
-  greeting: {
+  brand: {
     fontSize: 28,
-    fontWeight: '700',
-    color: AuthColors.text,
+    fontWeight: '800',
+    color: AppColors.primary,
     letterSpacing: -0.5,
   },
-
-  banner: {
-    backgroundColor: '#EFF6FF',
-    borderRadius: 16,
-    padding: 16,
-    gap: 4,
+  hello: {
+    fontSize: 15,
+    color: AppColors.textMuted,
   },
-  bannerTitle: {
+  searchBar: {
+    height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    borderRadius: 24,
+    borderWidth: 2,
+    borderColor: AppColors.primary,
+    backgroundColor: AppColors.white,
+  },
+  searchIcon: {
     fontSize: 16,
-    fontWeight: '600',
-    color: AuthColors.text,
   },
-  bannerBody: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: AuthColors.label,
+  searchPlaceholder: {
+    flex: 1,
+    fontSize: 15,
+    color: AppColors.placeholder,
   },
-  bannerAction: {
-    alignSelf: 'flex-start',
-    marginTop: 8,
+
+  categoryRow: {
+    gap: 12,
+    paddingRight: 8,
   },
-  bannerLink: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: AuthColors.primary,
+  categoryItem: {
+    width: 68,
+    alignItems: 'center',
+    gap: 6,
+  },
+  categoryIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  categoryEmoji: {
+    fontSize: 26,
+  },
+  categoryName: {
+    fontSize: 12,
+    lineHeight: 15,
+    textAlign: 'center',
+    color: AppColors.label,
+  },
+
+  dealsCard: {
+    backgroundColor: AppColors.white,
+    borderRadius: 16,
+    padding: 14,
+    gap: 12,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  dealsTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: AppColors.deal,
+  },
+  countdown: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  countdownLabel: {
+    fontSize: 13,
+    color: AppColors.textMuted,
+  },
+  countdownTime: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: AppColors.white,
+    backgroundColor: AppColors.deal,
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  dealsRow: {
+    gap: 10,
+  },
+  dealItem: {
+    width: 110,
+    gap: 6,
+  },
+  dealImage: {
+    width: 110,
+    height: 110,
+    borderRadius: 10,
   },
 
   section: {
     gap: 12,
   },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: AuthColors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: AuthColors.white,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: AuthColors.border,
-    padding: 16,
-  },
-  cardPressed: {
-    backgroundColor: AuthColors.inputBg,
-  },
-  cardText: {
-    flex: 1,
-    gap: 2,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: AuthColors.text,
-  },
-  cardDescription: {
-    fontSize: 14,
-    color: AuthColors.textMuted,
-  },
-  chevron: {
-    fontSize: 24,
-    color: AuthColors.placeholder,
+    fontSize: 18,
+    fontWeight: '700',
+    color: AppColors.text,
   },
 });

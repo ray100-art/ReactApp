@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { AuthHeader, AuthScreen, goBackToLogin } from '@/components/auth/auth-screen';
 import { PrimaryButton, TextLink } from '@/components/auth/buttons';
 import { TextField } from '@/components/auth/text-field';
-import { AuthColors } from '@/components/auth/theme';
+import { AppColors } from '@/constants/colors';
 import { isValidEmail } from '@/utils/validation';
 
 export default function ForgotPasswordScreen() {
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: AuthColors.successBg,
+    backgroundColor: AppColors.successBg,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 24,
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
   successTick: {
     fontSize: 30,
     fontWeight: '700',
-    color: AuthColors.success,
+    color: AppColors.success,
   },
   retry: {
     flexDirection: 'row',
@@ -111,6 +111,6 @@ const styles = StyleSheet.create({
   },
   retryText: {
     fontSize: 14,
-    color: AuthColors.textMuted,
+    color: AppColors.textMuted,
   },
 });

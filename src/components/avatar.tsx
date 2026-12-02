@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { AuthColors } from '@/components/auth/theme';
+import { AppColors } from '@/constants/colors';
 import { getInitials } from '@/utils/user';
 
 // A round badge with the person's initials, e.g. "JW".
@@ -20,12 +20,12 @@ export function Avatar({ name, size = 48 }: { name: string; size?: number }) {
 
 const styles = StyleSheet.create({
   circle: {
-    backgroundColor: AuthColors.primary,
+    backgroundColor: AppColors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   text: {
-    color: AuthColors.white,
+    color: AppColors.white,
     fontWeight: '700',
   },
 });

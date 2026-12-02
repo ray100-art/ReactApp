@@ -1,0 +1,395 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { AppScreen, goToShopHome } from '@/components/app-screen';
+import { Price } from '@/components/shop/price';
+import { ProductImage } from '@/components/shop/product-image';
+import { QuantityStepper } from '@/components/shop/quantity-stepper';
+import { EmptyState, ErrorState, LoadingState } from '@/components/shop/states';
+import { AppColors } from '@/constants/colors';
+import { useCart } from '@/context/cart';
+import { FREE_DELIVERY_FROM } from '@/data/checkout';
+import { getProduct, type Product } from '@/data/shop-api';
+import { useQuery } from '@/hooks/use-query';
+import { formatPrice, formatSold } from '@/utils/format';
+
+// One product, e.g. /product/e1
+export default function ProductScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { data: product, isLoading, error, retry } = useQuery(() => getProduct(id), [id]);
+
+  if (isLoading) {
+    return (
+      <AppScreen title="">
+        <LoadingState label="Loading product" />
+      </AppScreen>
+    );
+  }
+  if (error) {
+    return (
+      <AppScreen title="">
+        <ErrorState message={error} onRetry={retry} />
+      </AppScreen>
+    );
+  }
+  if (!product) {
+    return (
+      <AppScreen title="">
+        <EmptyState
+          emoji="🤔"
+          title="Product not found"
+          body="It may have sold out or been removed."
+          actionLabel="Keep shopping"
+          onAction={goToShopHome}
+        />
+      </AppScreen>
+    );
+  }
+  // `key` gives each product its own fresh choices when you move between products
+  return <ProductDetails key={product.id} product={product} />;
+}
+
+function ProductDetails({ product }: { product: Product }) {
+  const { addItem } = useCart();
+
+  const [choices, setChoices] = useState<Record<string, string>>({});
+  const [quantity, setQuantity] = useState(1);
+  const [showMissing, setShowMissing] = useState(false); // highlight options not chosen yet
+  const [justAdded, setJustAdded] = useState(false);
+
+  const options = product.options ?? [];
+  const missing = options.filter((option) => !choices[option.name]);
+  const outOfStock = product.stock === 0;
+
+  // Hide the "Added to cart" note after a few seconds
+  useEffect(() => {
+    if (!justAdded) return;
+    const timer = setTimeout(() => setJustAdded(false), 8000);
+    return () => clearTimeout(timer);
+  }, [justAdded]);
+
+  function choose(optionName: string, value: string) {
+    setChoices((current) => ({ ...current, [optionName]: value }));
+    setJustAdded(false);
+  }
+
+  // Returns true when it was added, false when an option still needs choosing
+  function add() {
+    if (missing.length > 0) {
+      setShowMissing(true);
+      return false;
+    }
+    addItem(product, choices, quantity);
+    return true;
+  }
+
+  function handleAddToCart() {
+    if (add()) {
+      setJustAdded(true);
+    }
+  }
+
+  function handleBuyNow() {
+    if (add()) {
+      router.navigate('/cart');
+    }
+  }
+
+  const footer = (
+    <View style={styles.footer}>
+      {justAdded && (
+        <View style={styles.added} accessibilityLiveRegion="polite">
+          <Text style={styles.addedText}>✓ Added to cart</Text>
+          <Pressable onPress={() => router.navigate('/cart')} hitSlop={8} accessibilityRole="link">
+            <Text style={styles.addedLink}>View cart</Text>
+          </Pressable>
+        </View>
+      )}
+      {showMissing && missing.length > 0 && (
+        <Text style={styles.missingText} accessibilityLiveRegion="polite">
+          Choose {missing.map((o) => o.name.toLowerCase()).join(' and ')} first
+        </Text>
+      )}
+      <View style={styles.buttons}>
+        <Pressable
+          onPress={handleAddToCart}
+          disabled={outOfStock}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: outOfStock }}
+          style={({ pressed }) => [
+            styles.button,
+            styles.buttonSecondary,
+            pressed && styles.buttonSecondaryPressed,
+            outOfStock && styles.buttonDisabled,
+          ]}>
+          <Text style={styles.buttonSecondaryText}>Add to cart</Text>
+        </Pressable>
+        <Pressable
+          onPress={handleBuyNow}
+          disabled={outOfStock}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: outOfStock }}
+          style={({ pressed }) => [
+            styles.button,
+            styles.buttonPrimary,
+            pressed && styles.buttonPrimaryPressed,
+            outOfStock && styles.buttonDisabled,
+          ]}>
+          <Text style={styles.buttonPrimaryText}>{outOfStock ? 'Sold out' : 'Buy now'}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+
+  return (
+    <AppScreen title="" footer={footer}>
+      <ProductImage emoji={product.emoji} color={product.color} size={140} style={styles.image} />
+
+      <View style={styles.card}>
+        <Price price={product.price} originalPrice={product.originalPrice} size="large" />
+        <Text style={styles.title} accessibilityRole="header">
+          {product.title}
+        </Text>
+        <Text style={styles.meta}>
+          <Text style={styles.star}>★ {product.rating.toFixed(1)}</Text>
+          {`  ·  ${product.reviewCount.toLocaleString()} reviews  ·  ${formatSold(product.sold)}`}
+        </Text>
+      </View>
+
+      {/* Colour, size and so on */}
+      {(options.length > 0 || !outOfStock) && (
+        <View style={styles.card}>
+          {options.map((option) => {
+            const isMissing = showMissing && !choices[option.name];
+            return (
+              <View key={option.name} style={styles.optionGroup}>
+                <Text style={[styles.optionLabel, isMissing && styles.optionLabelMissing]}>
+                  {option.name}
+                  {choices[option.name] ? (
+                    <Text style={styles.optionChosen}>: {choices[option.name]}</Text>
+                  ) : isMissing ? (
+                    ' (choose one)'
+                  ) : null}
+                </Text>
+                <View style={styles.chips} accessibilityRole="radiogroup">
+                  {option.values.map((value) => {
+                    const selected = choices[option.name] === value;
+                    return (
+                      <Pressable
+                        key={value}
+                        onPress={() => choose(option.name, value)}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected }}
+                        accessibilityLabel={`${option.name} ${value}`}
+                        style={[
+                          styles.chip,
+                          selected && styles.chipSelected,
+                          isMissing && styles.chipMissing,
+                        ]}>
+                        <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                          {value}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            );
+          })}
+
+          {!outOfStock && (
+            <View style={styles.optionGroup}>
+              <Text style={styles.optionLabel}>Quantity</Text>
+              <View style={styles.quantityRow}>
+                <QuantityStepper value={quantity} onChange={setQuantity} max={product.stock} />
+                <Text style={styles.stock}>
+                  {product.stock <= 10 ? `Only ${product.stock} left` : `${product.stock} available`}
+                </Text>
+              </View>
+            </View>
+          )}
+        </View>
+      )}
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Delivery</Text>
+        <Text style={styles.body}>
+          {product.freeShipping
+            ? 'Free standard delivery (3–7 days) anywhere in Kenya.'
+            : `Standard delivery (3–7 days) from KSh 250, free on orders over ${formatPrice(FREE_DELIVERY_FROM)}.`}
+        </Text>
+        <Text style={styles.body}>Express delivery (1–2 days) available at checkout.</Text>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>About this item</Text>
+        <Text style={styles.body}>{product.description}</Text>
+      </View>
+    </AppScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  image: {
+    width: '100%',
+    aspectRatio: 1.3,
+    maxHeight: 360, // don't let the picture fill a whole computer screen
+    borderRadius: 16,
+  },
+  card: {
+    backgroundColor: AppColors.white,
+    borderRadius: 16,
+    padding: 16,
+    gap: 8,
+  },
+  title: {
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '600',
+    color: AppColors.text,
+  },
+  meta: {
+    fontSize: 14,
+    color: AppColors.textMuted,
+  },
+  star: {
+    color: AppColors.star,
+    fontWeight: '600',
+  },
+
+  optionGroup: {
+    gap: 10,
+    paddingVertical: 4,
+  },
+  optionLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: AppColors.text,
+  },
+  optionLabelMissing: {
+    color: AppColors.error,
+  },
+  optionChosen: {
+    fontWeight: '400',
+    color: AppColors.textMuted,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chip: {
+    minWidth: 48,
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: AppColors.white,
+  },
+  chipSelected: {
+    borderColor: AppColors.primary,
+    borderWidth: 2,
+    backgroundColor: AppColors.primarySoft,
+  },
+  chipMissing: {
+    borderColor: AppColors.error,
+  },
+  chipText: {
+    fontSize: 14,
+    color: AppColors.text,
+  },
+  chipTextSelected: {
+    fontWeight: '600',
+    color: AppColors.primaryPressed,
+  },
+  quantityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  stock: {
+    fontSize: 13,
+    color: AppColors.textMuted,
+  },
+
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: AppColors.text,
+  },
+  body: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: AppColors.label,
+  },
+
+  footer: {
+    gap: 8,
+  },
+  added: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: AppColors.successBg,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  addedText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: AppColors.success,
+  },
+  addedLink: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: AppColors.primaryPressed,
+  },
+  missingText: {
+    fontSize: 14,
+    color: AppColors.error,
+    textAlign: 'center',
+  },
+  buttons: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  button: {
+    flex: 1,
+    height: 50,
+    borderRadius: 25,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonSecondary: {
+    borderWidth: 2,
+    borderColor: AppColors.primary,
+    backgroundColor: AppColors.white,
+  },
+  buttonSecondaryPressed: {
+    backgroundColor: AppColors.primarySoft,
+  },
+  buttonSecondaryText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: AppColors.primary,
+  },
+  buttonPrimary: {
+    backgroundColor: AppColors.primary,
+  },
+  buttonPrimaryPressed: {
+    backgroundColor: AppColors.primaryPressed,
+  },
+  buttonPrimaryText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: AppColors.white,
+  },
+  buttonDisabled: {
+    opacity: 0.5,
+  },
+});

@@ -1,10 +1,15 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, View, type TextInputInstance } from 'react-native';
 
-import { AuthFooter, AuthHeader, AuthScreen, goBackToLogin } from '@/components/auth/auth-screen';
+import {
+  AuthFooter,
+  AuthHeader,
+  AuthScreen,
+  goBackToLogin,
+  useSignInAndReturn,
+} from '@/components/auth/auth-screen';
 import { GoogleButton, OrDivider, PrimaryButton } from '@/components/auth/buttons';
 import { TextField } from '@/components/auth/text-field';
-import { useAuth } from '@/context/auth';
 import { getPasswordError, isValidEmail } from '@/utils/validation';
 
 // One error message per field ('' or missing = no error)
@@ -16,7 +21,7 @@ type FieldErrors = {
 };
 
 export default function SignUpScreen() {
-  const { signIn } = useAuth();
+  const { signInAndReturn } = useSignInAndReturn();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -65,12 +70,12 @@ export default function SignUpScreen() {
 
     // Demo only: no account is really created yet. Once we connect a
     // sign-in service, this is where we'll send name, email and password.
-    signIn({ name: name.trim(), email: email.trim() });
+    signInAndReturn({ name: name.trim(), email: email.trim() });
   }
 
   function handleGoogle() {
     // Demo only: real Google sign-up comes in a later lesson
-    signIn({ name: '', email: '' });
+    signInAndReturn({ name: '', email: '' });
   }
 
   return (

@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/auth/buttons';
 import { TextField } from '@/components/auth/text-field';
-import { AuthColors } from '@/components/auth/theme';
+import { AppColors } from '@/constants/colors';
 import { useAuth } from '@/context/auth';
 import { isValidEmail } from '@/utils/validation';
 
@@ -135,7 +135,7 @@ export default function EditProfileScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: AuthColors.white,
+    backgroundColor: AppColors.white,
   },
   flex: {
     flex: 1,
@@ -155,16 +155,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   closeButtonPressed: {
-    backgroundColor: AuthColors.inputBg,
+    backgroundColor: AppColors.inputBg,
   },
   closeIcon: {
     fontSize: 20,
-    color: AuthColors.text,
+    color: AppColors.text,
   },
   title: {
     fontSize: 17,
     fontWeight: '600',
-    color: AuthColors.text,
+    color: AppColors.text,
   },
   content: {
     paddingHorizontal: 24,

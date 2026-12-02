@@ -9,7 +9,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 
-import { AuthColors } from './theme';
+import { AppColors } from '@/constants/colors';
 
 // Everything a normal TextInput accepts, plus a few extras of our own
 type TextFieldProps = Omit<TextInputProps, 'style' | 'secureTextEntry'> & {
@@ -49,7 +49,7 @@ export function TextField({
         <TextInput
           ref={ref}
           style={styles.input}
-          placeholderTextColor={AuthColors.placeholder}
+          placeholderTextColor={AppColors.placeholder}
           accessibilityLabel={label}
           secureTextEntry={isPassword && !showPassword}
           onFocus={(event) => {
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 14,
     fontWeight: '600',
-    color: AuthColors.label,
+    color: AppColors.label,
   },
   box: {
     height: 52,
@@ -100,37 +100,37 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     borderWidth: 1,
-    borderColor: AuthColors.border,
+    borderColor: AppColors.border,
     borderRadius: 12,
     paddingHorizontal: 16,
-    backgroundColor: AuthColors.inputBg,
+    backgroundColor: AppColors.inputBg,
   },
   boxFocused: {
-    borderColor: AuthColors.primary,
-    backgroundColor: AuthColors.white,
+    borderColor: AppColors.primary,
+    backgroundColor: AppColors.white,
   },
   boxError: {
-    borderColor: AuthColors.error,
+    borderColor: AppColors.error,
   },
   input: {
     flex: 1,
     height: '100%',
     fontSize: 16,
-    color: AuthColors.text,
+    color: AppColors.text,
   },
   toggle: {
     fontSize: 14,
     fontWeight: '600',
-    color: AuthColors.primary,
+    color: AppColors.primary,
   },
   error: {
     fontSize: 13,
-    color: AuthColors.error,
+    color: AppColors.error,
     marginTop: 6,
   },
   hint: {
     fontSize: 13,
-    color: AuthColors.textMuted,
+    color: AppColors.textMuted,
     marginTop: 6,
   },
 });
