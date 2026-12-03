@@ -1,4 +1,5 @@
-import { router } from 'expo-router';
+import { useCallback } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppScreen, goToShopHome } from '@/components/app-screen';
@@ -7,12 +8,20 @@ import { ProductImage } from '@/components/shop/product-image';
 import { EmptyState, ErrorState, LoadingState } from '@/components/shop/states';
 import { AppColors } from '@/constants/colors';
 import { getMyOrders } from '@/data/orders-api';
-import { useQuery } from '@/hooks/use-query';
+import { useFocusedQuery } from '@/hooks/use-focused-query';
+import { useAuth } from '@/context/auth';
+import { getOrderStage, orderStages, orderStatusDetail } from '@/data/order-stages';
 import { formatDate, formatPrice } from '@/utils/format';
 
 // Every order the shopper has placed, newest first
 export default function OrdersScreen() {
-  const { data: orders = [], isLoading, error, retry } = useQuery(() => getMyOrders(), []);
+  const { status } = useLocalSearchParams<{ status?: string }>();
+  const { user } = useAuth();
+  const userId = user?.id;
+  const { data: orders = [], isLoading, error, retry } = useFocusedQuery(useCallback(
+    () => userId ? getMyOrders() : Promise.resolve([]), [userId]));
+  const selected = getOrderStage(status);
+  const visibleOrders = orders.filter(order => !selected.status || order.status === selected.status);
 
   if (isLoading) {
     return (
@@ -44,7 +53,20 @@ export default function OrdersScreen() {
 
   return (
     <AppScreen title="My orders">
-      {orders.map((order) => {
+      <View style={styles.filters}>
+        {orderStages.map(stage => <Pressable key={stage.id} accessibilityRole="button"
+          accessibilityState={{ selected: stage.id === selected.id }}
+          onPress={() => router.setParams({ status: stage.id })}
+          style={[styles.filter, stage.id === selected.id && styles.filterSelected]}>
+          <Text style={[styles.filterText, stage.id === selected.id && styles.filterTextSelected]}>
+            {stage.label} ({orders.filter(order => !stage.status || stage.status === order.status).length})
+          </Text>
+        </Pressable>)}
+      </View>
+      <Pressable onPress={retry} accessibilityRole="button" style={styles.refresh}><Text style={styles.filterTextSelected}>Refresh orders</Text></Pressable>
+      {visibleOrders.length === 0 && <EmptyState icon="package" title={'No orders in ' + selected.label.toLowerCase()}
+        body="Orders will appear here when their status changes." actionLabel="View all orders" onAction={() => router.setParams({ status: 'all' })} />}
+      {visibleOrders.map((order) => {
         const pieces = order.items.reduce((sum, item) => sum + item.quantity, 0);
         return (
           <Pressable
@@ -60,6 +82,7 @@ export default function OrdersScreen() {
               </View>
               <OrderStatusBadge status={order.status} />
             </View>
+            <Text style={styles.statusDetail}>{orderStatusDetail[order.status]}</Text>
             <View style={styles.thumbs}>
               {order.items.slice(0, 4).map((item) => (
                 <ProductImage
@@ -82,6 +105,13 @@ export default function OrdersScreen() {
 }
 
 const styles = StyleSheet.create({
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  filter: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: AppColors.border, backgroundColor: AppColors.white },
+  filterSelected: { borderColor: AppColors.primary, backgroundColor: AppColors.primarySoft },
+  filterText: { fontSize: 13, color: AppColors.textMuted },
+  filterTextSelected: { fontSize: 13, fontWeight: '600', color: AppColors.primaryPressed },
+  refresh: { minHeight: 44, alignSelf: 'flex-end', justifyContent: 'center' },
+  statusDetail: { fontSize: 14, lineHeight: 21, color: AppColors.textMuted },
   card: {
     backgroundColor: AppColors.white,
     borderRadius: 16,
@@ -95,6 +125,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   orderId: {
     fontSize: 16,

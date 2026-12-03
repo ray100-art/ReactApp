@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -9,14 +10,18 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/shop/states';
 import { AppColors } from '@/constants/colors';
 import { deliveryOptions, paymentMethods } from '@/data/checkout';
 import { getOrder } from '@/data/orders-api';
-import { useQuery } from '@/hooks/use-query';
+import { useFocusedQuery } from '@/hooks/use-focused-query';
+import { useAuth } from '@/context/auth';
+import { OrderProgress } from '@/components/shop/order-progress';
 import { formatDate, formatPrice } from '@/utils/format';
 
 // One order, e.g. /order/SK-10001. Straight after checkout it's opened
 // with ?placed=1, which adds the "Thank you" banner at the top.
 export default function OrderScreen() {
   const { id, placed } = useLocalSearchParams<{ id: string; placed?: string }>();
-  const { data: order, isLoading, error, retry } = useQuery(() => getOrder(id), [id]);
+  const { user } = useAuth();
+  const userId = user?.id;
+  const { data: order, isLoading, error, retry } = useFocusedQuery(useCallback(() => userId ? getOrder(id) : Promise.resolve(null), [id, userId]));
 
   if (isLoading) {
     return (
@@ -75,6 +80,10 @@ export default function OrderScreen() {
         </View>
       </View>
 
+      <OrderProgress status={order.status} />
+      <Pressable accessibilityRole="button" onPress={retry} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-end' }}>
+        <Text style={{ color: AppColors.primaryPressed, fontWeight: '600' }}>Refresh status</Text>
+      </Pressable>
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Items</Text>
         {order.items.map((item) => (

@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useRef, useState, type ReactNode } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -23,6 +23,7 @@ import {
   type PaymentMethodId,
 } from '@/data/checkout';
 import { placeOrder, type DeliveryAddress } from '@/data/orders-api';
+import { getAddresses, type SavedAddress } from '@/data/addresses-api';
 import { formatPrice } from '@/utils/format';
 import { isValidKenyanPhone } from '@/utils/validation';
 
@@ -34,7 +35,7 @@ export default function CheckoutScreen() {
 
   const [address, setAddress] = useState<DeliveryAddress>({
     fullName: user?.name ?? '',
-    phone: '',
+    phone: user?.phone ?? '',
     town: '',
     details: '',
   });
@@ -44,6 +45,42 @@ export default function CheckoutScreen() {
   const [isPlacing, setIsPlacing] = useState(false);
   const [orderError, setOrderError] = useState(''); // e.g. 'Only 3 left of "Kettle"'
 
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+  const [addressLoadError, setAddressLoadError] = useState('');
+  const [addressesLoading, setAddressesLoading] = useState(false);
+  const [addressAttempt, setAddressAttempt] = useState(0);
+  const [selectedAddressId, setSelectedAddressId] = useState<string>();
+  const addressTouched = useRef(false);
+  const userId = user?.id;
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setSavedAddresses([]);
+    setAddressLoadError('');
+    if (!userId) return;
+    setAddressesLoading(true);
+    getAddresses(userId).then(rows => {
+      if (!active) return;
+      setSavedAddresses(rows);
+      const preferred = rows.find(row => row.isDefault);
+      if (!addressTouched.current && preferred) {
+        setAddress({ fullName: preferred.fullName, phone: preferred.phone, town: preferred.town, details: preferred.details });
+        setSelectedAddressId(preferred.id);
+      }
+    }).catch(() => {
+      if (active) setAddressLoadError('Saved addresses could not be loaded. Try again or enter your delivery details below.');
+    }).finally(() => { if (active) setAddressesLoading(false); });
+    return () => { active = false; };
+    // The retry counter intentionally reruns the focused request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, addressAttempt]));
+
+  function chooseAddress(saved: SavedAddress) {
+    addressTouched.current = true;
+    setSelectedAddressId(saved.id);
+    setAddress({ fullName: saved.fullName, phone: saved.phone, town: saved.town, details: saved.details });
+    setErrors({});
+  }
+
   const phoneRef = useRef<TextInputInstance>(null);
   const townRef = useRef<TextInputInstance>(null);
   const detailsRef = useRef<TextInputInstance>(null);
@@ -52,6 +89,8 @@ export default function CheckoutScreen() {
   const total = subtotal + deliveryFee;
 
   function update(field: keyof DeliveryAddress, value: string) {
+    addressTouched.current = true;
+    setSelectedAddressId(undefined);
     setAddress((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: '' }));
   }
@@ -140,6 +179,19 @@ export default function CheckoutScreen() {
   return (
     <AppScreen title="Checkout" footer={footer}>
       <Section title="Delivery address">
+        {addressesLoading && <ActivityIndicator color={AppColors.primary} accessibilityLabel="Loading saved addresses" />}
+        {!!addressLoadError && <>
+          <Text style={styles.orderError} accessibilityRole="alert">{addressLoadError}</Text>
+          <Pressable onPress={() => setAddressAttempt(value => value + 1)} accessibilityRole="button" style={styles.addressAction}><Text style={styles.addressLink}>Try again</Text></Pressable>
+        </>}
+        {savedAddresses.map(saved => <RadioCard key={saved.id}
+          selected={selectedAddressId === saved.id} onPress={() => { if (!isPlacing) chooseAddress(saved); }}
+          title={saved.label + (saved.isDefault ? ' ? Default' : '')}
+          detail={[saved.fullName, saved.phone, saved.details, saved.town].join(' ? ')} />)}
+        <Pressable disabled={isPlacing} accessibilityRole="button" style={styles.addressAction} onPress={() => router.push('/addresses')}>
+          <Text style={styles.addressLink}>Manage saved addresses</Text>
+        </Pressable>
+        <Text style={styles.radioDetail}>You can edit the details below for this order. Your saved address will stay unchanged.</Text>
         <TextField
           label="Full name"
           placeholder="Who will receive it"
@@ -286,6 +338,8 @@ function SummaryRow({ label, value, bold }: { label: string; value: string; bold
 }
 
 const styles = StyleSheet.create({
+  addressAction: { minHeight: 44, justifyContent: 'center' },
+  addressLink: { fontSize: 14, fontWeight: '600', color: AppColors.primaryPressed },
   section: {
     backgroundColor: AppColors.white,
     borderRadius: 16,

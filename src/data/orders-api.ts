@@ -152,13 +152,17 @@ export async function placeOrder(order: NewOrder): Promise<{ orderId?: string; e
 
 // The signed-in shopper's orders, newest first
 export async function getMyOrders(): Promise<Order[]> {
-  const { data, error } = await supabase
-    .from('orders')
-    .select(ORDER_COLUMNS)
-    .order('created_at', { ascending: false })
-    .limit(50);
-  if (error) throw new Error(errorMessage(error));
-  return (data as unknown as OrderRow[]).map(toOrder);
+  const rows: OrderRow[] = [];
+  for (let offset = 0; ; offset += 100) {
+    const { data, error } = await supabase.from('orders').select(ORDER_COLUMNS)
+      .order('created_at', { ascending: false }).order('order_number')
+      .range(offset, offset + 99);
+    if (error) throw new Error(errorMessage(error));
+    const page = data as unknown as OrderRow[];
+    rows.push(...page);
+    if (page.length < 100) break;
+  }
+  return rows.map(toOrder);
 }
 
 // One order by its number, e.g. "SK-10001" (null if it isn't theirs or doesn't exist)

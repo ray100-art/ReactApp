@@ -5,6 +5,7 @@ import { AppScreen } from '@/components/app-screen';
 import { Avatar } from '@/components/avatar';
 import { Icon } from '@/components/icon';
 import { AppColors } from '@/constants/colors';
+import { orderStages } from '@/data/order-stages';
 import { useAuth } from '@/context/auth';
 
 // The Account tab. Signed out: an invitation to sign in.
@@ -75,6 +76,14 @@ export default function AccountScreen() {
           <Text style={styles.sectionTitle}>Shopping activity</Text>
         </View>
         <MenuRow label="My orders" detail="Track and view your purchases" href="/orders" />
+        <View style={styles.orderShortcuts}>
+          {orderStages.filter(stage => stage.id !== 'all' && stage.id !== 'cancelled').map(stage => (
+            <Pressable key={stage.id} accessibilityRole="button" style={styles.orderShortcut}
+              onPress={() => router.push({ pathname: '/orders', params: { status: stage.id } })}>
+              <Text style={styles.orderShortcutText}>{stage.label}</Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
 
       <View style={styles.card}>
@@ -82,6 +91,8 @@ export default function AccountScreen() {
           <Icon name="person" size={22} color={AppColors.primaryPressed} />
           <Text style={styles.sectionTitle}>Your information</Text>
         </View>
+        <MenuRow label="Saved addresses" detail="Delivery locations and your default address" href="/addresses" />
+        <View style={styles.rowDivider} />
         <MenuRow label="Personal details" detail="Name, email and phone number" href="/edit-profile" />
         <View style={styles.contactDetails}>
           <Text style={styles.contactLabel}>Contact number</Text>
@@ -118,6 +129,9 @@ function MenuRow({ label, detail, href }: { label: string; detail?: string; href
 }
 
 const styles = StyleSheet.create({
+  orderShortcuts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 16 },
+  orderShortcut: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: AppColors.primarySoft, borderRadius: 8 },
+  orderShortcutText: { fontSize: 13, fontWeight: '500', color: AppColors.primaryPressed },
   subtitle: { fontSize: 14, lineHeight: 21, color: AppColors.textMuted, marginTop: -12 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 18, paddingBottom: 4 },
   sectionTitle: { fontSize: 15, fontWeight: '600', color: AppColors.text },
