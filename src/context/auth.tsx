@@ -8,6 +8,7 @@ export type User = {
   id: string;
   name: string; // '' until they've told us
   email: string;
+  phone?: string;
 };
 
 // Every auth action returns an error message to show, or nothing when it worked
@@ -21,6 +22,7 @@ type AuthContextValue = {
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
   updateName: (name: string) => Promise<AuthResult>;
+  updateProfile: (name: string, phone: string) => Promise<AuthResult>;
   sendPasswordReset: (email: string) => Promise<AuthResult>;
 };
 
@@ -65,9 +67,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // The profile (in our profiles table) has the latest name, e.g. after Edit profile
   async function loadProfileName(userId: string) {
-    const { data } = await supabase.from('profiles').select('full_name').eq('id', userId).maybeSingle();
+    const { data } = await supabase.from('profiles').select('full_name, phone').eq('id', userId).maybeSingle();
     if (data) {
-      setUser((current) => (current && current.id === userId ? { ...current, name: data.full_name } : current));
+      setUser((current) => (current && current.id === userId ? { ...current, name: data.full_name, phone: data.phone ?? '' } : current));
     }
   }
 
@@ -85,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser((current) => {
         const next = userFromSession(session);
         // Keep the name we already loaded if it's the same person
-        if (next && current && current.id === next.id) return { ...next, name: current.name || next.name };
+        if (next && current && current.id === next.id) return { ...next, name: current.name || next.name, phone: current.phone };
         return next;
       });
     });
@@ -129,6 +131,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return {};
   }
 
+  async function updateProfile(name: string, phone: string): Promise<AuthResult> {
+    if (!user) return { error: 'Please sign in again.' };
+    const fullName = name.trim();
+    const contactPhone = phone.replace(/[\s()-]/g, '');
+    if (fullName.length < 2 || fullName.length > 100) return { error: 'Use 2 to 100 characters for your name.' };
+    if (contactPhone && !/^\+?[0-9]{10,15}$/.test(contactPhone)) return { error: 'Enter a valid phone number, including the country code if needed.' };
+    const userId = user.id;
+    try {
+      const { data, error } = await supabase.from('profiles')
+        .update({ full_name: fullName, phone: contactPhone || null })
+        .eq('id', userId).select('full_name, phone').single();
+      if (error) return { error: friendlyError(error) };
+      setUser((current) => current?.id === userId ? { ...current, name: data.full_name, phone: data.phone ?? '' } : current);
+      return {};
+    } catch {
+      return { error: "Couldn't save your details. Check your connection and try again." };
+    }
+  }
+
   async function sendPasswordReset(email: string) {
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
     return error ? { error: friendlyError(error) } : {};
@@ -142,6 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signIn,
     signOut,
     updateName,
+    updateProfile,
     sendPasswordReset,
   };
 

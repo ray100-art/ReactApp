@@ -8,6 +8,7 @@
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
 import * as sample from './catalog';
+import { bundledCollectionPhotos } from './product-photos';
 import type { Category, Photo, Product, ProductOption } from './catalog';
 
 export type { Category, Photo, Product, ProductOption } from './catalog';
@@ -41,6 +42,7 @@ const PRODUCT_COLUMNS =
 // "p1.jpg" -> the photo's public web address in the product-images bucket
 export function photoFromPath(path: string | null | undefined): Photo | undefined {
   if (!path) return undefined;
+  if (Object.hasOwn(bundledCollectionPhotos, path)) return bundledCollectionPhotos[path];
   return { uri: supabase.storage.from('product-images').getPublicUrl(path).data.publicUrl };
 }
 
@@ -130,13 +132,20 @@ export async function getProducts(filter: ProductFilter = {}): Promise<Product[]
 
   // Best sellers first. (Only products on sale are visible: the database's
   // security rules hide the rest.)
-  let request = supabase.from('products').select(PRODUCT_COLUMNS).order('sold', { ascending: false });
-  if (filter.categoryId) request = request.eq('category_id', filter.categoryId);
-  if (filter.flashDealsOnly) request = request.eq('is_flash_deal', true);
-  for (const word of words) {
-    // Every typed word must appear in the title or the description
-    request = request.or(`title.ilike.*${word}*,description.ilike.*${word}*`);
+  const rows: ProductRow[] = [];
+  const pageSize = 100;
+  for (let offset = 0; ; offset += pageSize) {
+    let request = supabase.from('products').select(PRODUCT_COLUMNS)
+      .order('sold', { ascending: false }).order('id');
+    if (filter.categoryId) request = request.eq('category_id', filter.categoryId);
+    if (filter.flashDealsOnly) request = request.eq('is_flash_deal', true);
+    for (const word of words) {
+      // Every typed word must appear in the title or the description
+      request = request.or(`title.ilike.*${word}*,description.ilike.*${word}*`);
+    }
+    const page = check(await request.range(offset, offset + pageSize - 1)) as ProductRow[];
+    rows.push(...page);
+    if (page.length < pageSize) break;
   }
-  const rows = check(await request.limit(100));
-  return (rows as ProductRow[]).map(toProduct);
+  return rows.map(toProduct);
 }

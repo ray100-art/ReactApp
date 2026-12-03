@@ -85,6 +85,8 @@ export function TextField({
 const styles = StyleSheet.create({
   labelRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 8,

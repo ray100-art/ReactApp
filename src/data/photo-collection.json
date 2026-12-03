@@ -1,0 +1,322 @@
+[
+  {
+    "id": "collection-01",
+    "photo": "photo01",
+    "categoryId": "laptops",
+    "title": "HP laptop",
+    "price": 45000,
+    "description": "An HP laptop photographed with a headset and mouse. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1579362243176-b746a02bc030?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1579362243176-b746a02bc030"
+  },
+  {
+    "id": "collection-02",
+    "photo": "photo02",
+    "categoryId": "phones",
+    "title": "Silver smartphone",
+    "price": 18000,
+    "description": "A silver smartphone photographed on a light desk. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1511707171634-5f897ff02aa9"
+  },
+  {
+    "id": "collection-03",
+    "photo": "photo03",
+    "categoryId": "phones",
+    "title": "Smartphone with edge-to-edge display",
+    "price": 28000,
+    "description": "A smartphone with a tall, edge-to-edge display. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1512499617640-c74ae3a79d37?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1512499617640-c74ae3a79d37"
+  },
+  {
+    "id": "collection-04",
+    "photo": "photo04",
+    "categoryId": "laptops",
+    "title": "Apple laptop",
+    "price": 65000,
+    "description": "An Apple laptop photographed under colourful lighting. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1517336714731-489689fd1ca8"
+  },
+  {
+    "id": "collection-05",
+    "photo": "photo05",
+    "categoryId": "electronics",
+    "title": "Minimalist wristwatch",
+    "price": 2400,
+    "description": "A round watch face with a light-coloured strap. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1523275335684-37898b6baf30"
+  },
+  {
+    "id": "collection-06",
+    "photo": "photo06",
+    "categoryId": "electronics",
+    "title": "Black smartwatch",
+    "price": 6500,
+    "description": "A rectangular smartwatch with a black strap. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1546868871-7041f2a55e12?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1546868871-7041f2a55e12"
+  },
+  {
+    "id": "collection-07",
+    "photo": "photo07",
+    "categoryId": "electronics",
+    "title": "Black over-ear headphones",
+    "price": 3200,
+    "description": "Over-ear headphones photographed against a yellow background. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1505740420928-5e560c06d30e"
+  },
+  {
+    "id": "collection-08",
+    "photo": "photo08",
+    "categoryId": "electronics",
+    "title": "Wireless over-ear headphones",
+    "price": 4800,
+    "description": "Black headphones with padded ear cups. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1546435770-a3e426bf472b?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1546435770-a3e426bf472b"
+  },
+  {
+    "id": "collection-09",
+    "photo": "photo09",
+    "categoryId": "electronics",
+    "title": "Wired headphones",
+    "price": 1800,
+    "description": "Grey over-ear headphones with a wired connection. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1583394838336-acd977736f90?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1583394838336-acd977736f90"
+  },
+  {
+    "id": "collection-10",
+    "photo": "photo10",
+    "categoryId": "electronics",
+    "title": "Canon camera",
+    "price": 42000,
+    "description": "A Canon camera photographed with interchangeable lenses. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1516035069371-29a1b244cc32"
+  },
+  {
+    "id": "collection-11",
+    "photo": "photo11",
+    "categoryId": "electronics",
+    "title": "Retro-style camera",
+    "price": 36000,
+    "description": "A silver-and-black camera with a retro-style body. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1510127034890-ba27508e9f1c?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1510127034890-ba27508e9f1c"
+  },
+  {
+    "id": "collection-12",
+    "photo": "photo12",
+    "categoryId": "electronics",
+    "title": "JBL portable speaker",
+    "price": 7500,
+    "description": "A black cylindrical JBL speaker photographed on a tabletop. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1608043152269-423dbba4e7e1"
+  },
+  {
+    "id": "collection-13",
+    "photo": "photo13",
+    "categoryId": "sneakers",
+    "title": "Red Nike trainers",
+    "price": 5800,
+    "description": "Red Nike trainers with a contrasting white sole. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1542291026-7eec264c27ff"
+  },
+  {
+    "id": "collection-14",
+    "photo": "photo14",
+    "categoryId": "sneakers",
+    "title": "Tan Nike trainers",
+    "price": 6200,
+    "description": "Tan Nike trainers with dark detailing. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1549298916-b41d501d3772?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1549298916-b41d501d3772"
+  },
+  {
+    "id": "collection-15",
+    "photo": "photo15",
+    "categoryId": "sneakers",
+    "title": "White and orange Nike trainers",
+    "price": 6500,
+    "description": "White Nike trainers with orange accents. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1600185365926-3a2ce3cdb9eb"
+  },
+  {
+    "id": "collection-16",
+    "photo": "photo16",
+    "categoryId": "sneakers",
+    "title": "Burgundy Vans trainers",
+    "price": 4900,
+    "description": "Burgundy low-top Vans trainers with a white side stripe. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1525966222134-fcfa99b8ae77?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1525966222134-fcfa99b8ae77"
+  },
+  {
+    "id": "collection-17",
+    "photo": "photo17",
+    "categoryId": "shoes",
+    "title": "Navy everyday backpack",
+    "price": 2300,
+    "description": "A navy backpack with a front zip pocket. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1553062407-98eeb64c6a62"
+  },
+  {
+    "id": "collection-18",
+    "photo": "photo18",
+    "categoryId": "shoes",
+    "title": "Red structured handbag",
+    "price": 3400,
+    "description": "A red handbag with a top handle and front clasp. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1584917865442-de89df76afd3?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1584917865442-de89df76afd3"
+  },
+  {
+    "id": "collection-19",
+    "photo": "photo19",
+    "categoryId": "men",
+    "title": "Plain white T-shirt",
+    "price": 850,
+    "description": "A plain white short-sleeved crew-neck T-shirt. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1521572163474-6864f9cf17ab"
+  },
+  {
+    "id": "collection-20",
+    "photo": "photo20",
+    "categoryId": "women",
+    "title": "Black biker jacket",
+    "price": 4800,
+    "description": "A black biker-style jacket with zip details. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1551028719-00167b16eac5?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1551028719-00167b16eac5"
+  },
+  {
+    "id": "collection-21",
+    "photo": "photo21",
+    "categoryId": "women",
+    "title": "Distressed denim jeans",
+    "price": 2200,
+    "description": "Distressed blue jeans with decorative patches. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1541099649105-f69ad21f3246?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1541099649105-f69ad21f3246"
+  },
+  {
+    "id": "collection-22",
+    "photo": "photo22",
+    "categoryId": "women",
+    "title": "Round sunglasses",
+    "price": 1200,
+    "description": "Round dark lenses with a slim gold-coloured frame. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1511499767150-a48a237f0083?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1511499767150-a48a237f0083"
+  },
+  {
+    "id": "collection-24",
+    "photo": "photo24",
+    "categoryId": "beauty",
+    "title": "Chanel No. 5 perfume",
+    "price": 14500,
+    "description": "Chanel No. 5 in a clear glass bottle. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1541643600914-78b084683601?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1541643600914-78b084683601"
+  },
+  {
+    "id": "collection-25",
+    "photo": "photo25",
+    "categoryId": "beauty",
+    "title": "Chanel Coco Noir perfume",
+    "price": 16500,
+    "description": "Chanel Coco Noir in a black glass bottle. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1594035910387-fea47794261f?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1594035910387-fea47794261f"
+  },
+  {
+    "id": "collection-27",
+    "photo": "photo27",
+    "categoryId": "beauty",
+    "title": "Amber dropper bottle",
+    "price": 450,
+    "description": "An amber glass bottle with a dropper cap. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1608571423902-eed4a5ad8108"
+  },
+  {
+    "id": "collection-29",
+    "photo": "photo29",
+    "categoryId": "kitchen",
+    "title": "White ceramic mug",
+    "price": 650,
+    "description": "A simple white ceramic mug with a rounded handle. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1514228742587-6b1558fcca3d"
+  },
+  {
+    "id": "collection-30",
+    "photo": "photo30",
+    "categoryId": "home",
+    "title": "Grey sofa",
+    "price": 28500,
+    "description": "A grey sofa photographed in a furnished living room. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1493663284031-b7e3aefcae8e"
+  },
+  {
+    "id": "collection-31",
+    "photo": "photo31",
+    "categoryId": "home",
+    "title": "Upholstered dining chair",
+    "price": 6500,
+    "description": "A grey upholstered dining chair with wooden legs. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1598300042247-d088f8ab3a91?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1598300042247-d088f8ab3a91"
+  },
+  {
+    "id": "collection-32",
+    "photo": "photo32",
+    "categoryId": "home",
+    "title": "Wooden stool",
+    "price": 3200,
+    "description": "A simple pale wooden stool with a square seat. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1503602642458-232111445657?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1503602642458-232111445657"
+  },
+  {
+    "id": "collection-34",
+    "photo": "photo34",
+    "categoryId": "home",
+    "title": "Mustard accent chair",
+    "price": 12500,
+    "description": "A mustard-coloured accent chair photographed in a living room. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1586023492125-27b2c045efd7"
+  },
+  {
+    "id": "collection-35",
+    "photo": "photo35",
+    "categoryId": "home",
+    "title": "White pendant light",
+    "price": 2800,
+    "description": "A white pendant lampshade against a teal wall. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1513506003901-1e6a229e2d15?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1513506003901-1e6a229e2d15"
+  },
+  {
+    "id": "collection-36",
+    "photo": "photo36",
+    "categoryId": "sports",
+    "title": "Basketball",
+    "price": 1800,
+    "description": "An orange basketball photographed on an outdoor court. Sample listing; photograph is illustrative. Confirm the exact model and specifications with the seller.",
+    "source": "https://images.unsplash.com/photo-1519861531473-9200262188bf?fit=max&w=1200&h=1200&q=85&fm=jpg",
+    "asset": "1519861531473-9200262188bf"
+  }
+]

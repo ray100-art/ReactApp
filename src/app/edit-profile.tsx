@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -21,15 +21,20 @@ import { useAuth } from '@/context/auth';
 // Opened from the Account tab. Slides up over the tabs; Save or the close
 // button takes you back. The name is saved to the profiles table in Supabase.
 export default function EditProfileScreen() {
-  const { user, updateName } = useAuth();
+  const { user, updateProfile } = useAuth();
 
   // Start with what we already know, so they only change what they need to
   const [name, setName] = useState(user?.name ?? '');
+  const [phone, setPhone] = useState(user?.phone ?? '');
+  const phoneEdited = useRef(false);
+  useEffect(() => {
+    if (!phoneEdited.current) setPhone(user?.phone ?? '');
+  }, [user?.phone]);
   const [nameError, setNameError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
-  const hasChanges = name.trim() !== (user?.name ?? '');
+  const hasChanges = name.trim() !== (user?.name ?? '') || phone.trim() !== (user?.phone ?? '');
 
   function close() {
     if (router.canGoBack()) {
@@ -47,7 +52,7 @@ export default function EditProfileScreen() {
     }
     setSaveError('');
     setIsSaving(true);
-    const { error } = await updateName(name);
+    const { error } = await updateProfile(name, phone);
     setIsSaving(false);
     if (error) {
       setSaveError(error);
@@ -72,13 +77,14 @@ export default function EditProfileScreen() {
             <Text style={styles.closeIcon}>✕</Text>
           </Pressable>
           <Text style={styles.title} accessibilityRole="header">
-            Edit profile
+            Personal details
           </Text>
           {/* Empty box the same size as the close button keeps the title centred */}
           <View style={styles.closeButton} />
         </View>
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Text style={styles.intro}>Keep your contact details up to date.</Text>
           <FormError message={saveError} />
           <View style={styles.form}>
             <TextField
@@ -91,12 +97,25 @@ export default function EditProfileScreen() {
                 setSaveError('');
               }}
               error={nameError}
+              maxLength={100}
+              editable={!isSaving}
               autoCapitalize="words"
               autoComplete="name"
               returnKeyType="done"
               onSubmitEditing={() => hasChanges && handleSave()}
             />
 
+            <TextField
+              label="Phone number (optional)"
+              placeholder="0712 345 678"
+              value={phone}
+              onChangeText={(text) => { phoneEdited.current = true; setPhone(text); setSaveError(''); }}
+              keyboardType="phone-pad"
+              autoComplete="tel"
+              maxLength={20}
+              editable={!isSaving}
+            />
+            <Text style={styles.readOnlyHint}>Use a number where you can be reached about your orders.</Text>
             {/* Changing the sign-in email needs a confirmation email, which comes later */}
             <View>
               <Text style={styles.readOnlyLabel}>Email</Text>
@@ -120,6 +139,7 @@ export default function EditProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  intro: { fontSize: 15, lineHeight: 22, color: AppColors.textMuted, marginBottom: 24 },
   safe: {
     flex: 1,
     backgroundColor: AppColors.white,

@@ -41,17 +41,25 @@ export function PrimaryButton({
 // Follows Google's official light-theme button style (not our app colours),
 // so users recognise it instantly. Allowed labels include
 // "Continue with Google", "Sign in with Google" and "Sign up with Google".
-export function GoogleButton({ label, onPress }: { label: string; onPress: () => void }) {
+export function GoogleButton({ label, onPress, loading = false, disabled = false }: {
+  label: string;
+  onPress: () => void;
+  loading?: boolean;
+  disabled?: boolean;
+}) {
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled || loading}
       accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
       style={({ pressed }) => [styles.google, pressed && styles.googlePressed]}>
-      <Image
+      {loading ? <ActivityIndicator color={AppColors.primaryPressed} /> : <Image
         source={require('@/assets/images/google-logo.png')}
         style={styles.googleIcon}
         resizeMode="contain"
-      />
+      />}
       <Text style={styles.googleText}>{label}</Text>
     </Pressable>
   );

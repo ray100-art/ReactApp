@@ -59,12 +59,14 @@ export function FormError({ message }: { message: string }) {
 export function AuthScreen({
   children,
   showBack = false,
+  branded = false,
 }: {
   children: ReactNode;
   showBack?: boolean;
+  branded?: boolean;
 }) {
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, branded && styles.brandedSafe]}>
       <StatusBar style="dark" />
       <KeyboardAvoidingView
         style={styles.flex}
@@ -82,7 +84,7 @@ export function AuthScreen({
           </View>
         )}
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, branded && styles.brandedContent]}
           keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
@@ -122,6 +124,13 @@ export function AuthFooter({
 }
 
 const styles = StyleSheet.create({
+  brandedSafe: {
+    backgroundColor: '#F5F7F2',
+  },
+  brandedContent: {
+    paddingHorizontal: 20,
+    paddingVertical: 28,
+  },
   safe: {
     flex: 1,
     backgroundColor: AppColors.white,

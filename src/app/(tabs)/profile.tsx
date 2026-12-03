@@ -46,12 +46,13 @@ export default function AccountScreen() {
         Account
       </Text>
 
+      <Text style={styles.subtitle}>Your details and shopping activity, in one place.</Text>
       {/* Who's signed in */}
       <View style={styles.identity}>
         <Avatar name={user.name} size={64} />
         <View style={styles.identityText}>
           <Text style={[styles.name, !user.name && styles.missing]} numberOfLines={1}>
-            {user.name || 'No name yet'}
+            {user.name || 'Your Sokoni account'}
           </Text>
           {!!user.email && (
             <Text style={styles.email} numberOfLines={1}>
@@ -69,9 +70,23 @@ export default function AccountScreen() {
       </View>
 
       <View style={styles.card}>
-        <MenuRow label="My orders" href="/orders" />
-        <View style={styles.rowDivider} />
-        <MenuRow label="Profile details" href="/edit-profile" />
+        <View style={styles.sectionHeader}>
+          <Icon name="package" size={22} color={AppColors.primaryPressed} />
+          <Text style={styles.sectionTitle}>Shopping activity</Text>
+        </View>
+        <MenuRow label="My orders" detail="Track and view your purchases" href="/orders" />
+      </View>
+
+      <View style={styles.card}>
+        <View style={styles.sectionHeader}>
+          <Icon name="person" size={22} color={AppColors.primaryPressed} />
+          <Text style={styles.sectionTitle}>Your information</Text>
+        </View>
+        <MenuRow label="Personal details" detail="Name, email and phone number" href="/edit-profile" />
+        <View style={styles.contactDetails}>
+          <Text style={styles.contactLabel}>Contact number</Text>
+          <Text style={styles.contactValue}>{user.phone || 'Not added yet'}</Text>
+        </View>
       </View>
 
       <Pressable
@@ -91,9 +106,11 @@ function MenuRow({ label, detail, href }: { label: string; detail?: string; href
       onPress={() => router.push(href)}
       accessibilityRole="button"
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <View style={styles.rowRight}>
+      <View style={styles.menuCopy}>
+        <Text style={styles.rowLabel}>{label}</Text>
         {detail && <Text style={styles.rowDetail}>{detail}</Text>}
+      </View>
+      <View style={styles.rowRight}>
         <Text style={styles.chevron}>›</Text>
       </View>
     </Pressable>
@@ -101,9 +118,16 @@ function MenuRow({ label, detail, href }: { label: string; detail?: string; href
 }
 
 const styles = StyleSheet.create({
+  subtitle: { fontSize: 14, lineHeight: 21, color: AppColors.textMuted, marginTop: -12 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 18, paddingBottom: 4 },
+  sectionTitle: { fontSize: 15, fontWeight: '600', color: AppColors.text },
+  menuCopy: { flex: 1, gap: 5, paddingVertical: 18 },
+  contactDetails: { marginHorizontal: 18, paddingVertical: 16, borderTopWidth: 1, borderTopColor: AppColors.border, gap: 6 },
+  contactLabel: { fontSize: 12, color: AppColors.textMuted },
+  contactValue: { fontSize: 15, color: AppColors.text },
   title: {
     fontSize: 28,
-    fontWeight: '700',
+    fontWeight: '600',
     color: AppColors.text,
     letterSpacing: -0.5,
   },
@@ -117,7 +141,7 @@ const styles = StyleSheet.create({
   },
   signedOutTitle: {
     fontSize: 20,
-    fontWeight: '700',
+    fontWeight: '600',
     color: AppColors.text,
   },
   signedOutBody: {
@@ -130,7 +154,7 @@ const styles = StyleSheet.create({
   primary: {
     alignSelf: 'stretch',
     height: 50,
-    borderRadius: 25,
+    borderRadius: 12,
     backgroundColor: AppColors.primary,
     alignItems: 'center',
     justifyContent: 'center',
@@ -140,7 +164,7 @@ const styles = StyleSheet.create({
   },
   primaryText: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '600',
     color: AppColors.white,
   },
   link: {
@@ -164,7 +188,7 @@ const styles = StyleSheet.create({
   },
   name: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '600',
     color: AppColors.text,
   },
   missing: {
@@ -175,7 +199,7 @@ const styles = StyleSheet.create({
     color: AppColors.textMuted,
   },
   editButton: {
-    height: 36,
+    minHeight: 44,
     paddingHorizontal: 16,
     borderRadius: 18,
     borderWidth: 1,
@@ -217,7 +241,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   rowDetail: {
-    fontSize: 15,
+    fontSize: 13,
+    lineHeight: 19,
     color: AppColors.textMuted,
   },
   chevron: {

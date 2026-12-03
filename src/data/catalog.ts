@@ -4,6 +4,9 @@
 // database; screens never import this file directly. They go through
 // src/data/shop-api.ts, so only that file has to change.
 
+import additionalCategories from './additional-categories.json';
+import photoCollection from './photo-collection.json';
+import burstCollection from './burst-collection.json';
 import { productPhotos, type Photo } from './product-photos';
 
 export type { Photo } from './product-photos';
@@ -38,6 +41,7 @@ export type Product = {
 };
 
 export const categories: Category[] = [
+  ...additionalCategories.map(({ id, name, productId }) => ({ id, name, image: productPhotos[productId] })),
   { id: 'phones', name: 'Phones', image: productPhotos.p1 },
   { id: 'electronics', name: 'Electronics', image: productPhotos.e1 },
   { id: 'women', name: "Women's fashion", image: productPhotos.w1 },
@@ -106,7 +110,7 @@ const productData: Omit<Product, 'image'>[] = [
     options: [{ name: 'Colour', values: ['Black', 'Red', 'Blue'] }],
   },
   {
-    id: 'e4', title: 'LED desk lamp with USB charging port', categoryId: 'electronics',
+    id: 'e4', title: 'LED desk lamp with USB charging port', categoryId: 'office',
     price: 1299, originalPrice: 1799, rating: 4.4, reviewCount: 412, sold: 2100,
     freeShipping: false, stock: 70,
     description: 'Three brightness levels and three colour temperatures. Flexible neck.',
@@ -160,7 +164,7 @@ const productData: Omit<Product, 'image'>[] = [
 
   // Shoes & bags
   {
-    id: 's1', title: 'Lightweight running sneakers', categoryId: 'shoes',
+    id: 's1', title: 'Lightweight running sneakers', categoryId: 'sneakers',
     price: 2650, originalPrice: 3800, rating: 4.5, reviewCount: 1320, sold: 7800,
     freeShipping: true, isFlashDeal: true, stock: 110,
     description: 'Cushioned sole and breathable mesh. Great for jogging, the gym or all-day walking.',
@@ -298,7 +302,13 @@ const productData: Omit<Product, 'image'>[] = [
   },
 ];
 
-export const products: Product[] = productData.map((product) => ({
+// New photography listings are samples, with no invented reviews or available stock.
+const collectionProducts: Omit<Product, 'image'>[] = [...photoCollection, ...burstCollection].map(({ id, title, categoryId, price, description }) => ({
+  id, title, categoryId, price, description,
+  rating: 0, reviewCount: 0, sold: 0, stock: 0, freeShipping: false,
+}));
+
+export const products: Product[] = [...productData, ...collectionProducts].map((product) => ({
   ...product,
   image: productPhotos[product.id],
 }));

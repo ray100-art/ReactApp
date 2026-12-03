@@ -9,7 +9,7 @@ import { EmptyState } from '@/components/shop/states';
 import { AppColors } from '@/constants/colors';
 import { useAuth } from '@/context/auth';
 import { useCart, type CartItem } from '@/context/cart';
-import { FREE_DELIVERY_FROM } from '@/data/checkout';
+import { FREE_DELIVERY_FROM, getDeliveryFee } from '@/data/checkout';
 import { formatPrice } from '@/utils/format';
 
 export default function CartScreen() {
@@ -48,7 +48,10 @@ export default function CartScreen() {
     }
   }
 
-  const untilFree = FREE_DELIVERY_FROM - subtotal;
+  const untilFree = Math.max(0, FREE_DELIVERY_FROM - subtotal);
+  const deliveryFee = getDeliveryFee('standard', subtotal, allItemsShipFree);
+  const estimatedTotal = subtotal + deliveryFee;
+  const deliveryProgress = allItemsShipFree ? 1 : Math.min(1, subtotal / FREE_DELIVERY_FROM);
 
   const undoBar = removed && (
     <View style={styles.undoBar} accessibilityLiveRegion="polite">
@@ -65,7 +68,7 @@ export default function CartScreen() {
     return (
       <AppScreen inTabs>
         <Text style={styles.title} accessibilityRole="header">
-          Cart
+          Your cart
         </Text>
         {undoBar}
         <EmptyState
@@ -81,16 +84,19 @@ export default function CartScreen() {
 
   const footer = (
     <View style={styles.footer}>
-      <View>
-        <Text style={styles.footerLabel}>Subtotal</Text>
-        <Text style={styles.footerTotal}>{formatPrice(subtotal)}</Text>
+      <View style={styles.totalRow}>
+        <View style={styles.totalCopy}>
+          <Text style={styles.footerLabel}>Estimated total</Text>
+          <Text style={styles.footerHint}>With standard delivery</Text>
+        </View>
+        <Text style={styles.footerTotal}>{formatPrice(estimatedTotal)}</Text>
       </View>
       <Pressable
         onPress={handleCheckout}
         accessibilityRole="button"
         style={({ pressed }) => [styles.checkout, pressed && styles.checkoutPressed]}>
         <Text style={styles.checkoutText}>
-          {isSignedIn ? `Checkout (${itemCount})` : 'Sign in to checkout'}
+          {isSignedIn ? 'Continue to checkout' : 'Sign in to checkout'}
         </Text>
       </Pressable>
     </View>
@@ -98,23 +104,33 @@ export default function CartScreen() {
 
   return (
     <AppScreen inTabs footer={footer}>
-      <Text style={styles.title} accessibilityRole="header">
-        Cart ({itemCount})
-      </Text>
+      <View style={styles.heading}>
+        <Text style={styles.title} accessibilityRole="header">Your cart</Text>
+        <Text style={styles.subtitle}>{itemCount} {itemCount === 1 ? 'item' : 'items'} ready to review</Text>
+      </View>
 
       {undoBar}
 
       <View style={styles.delivery}>
+        <Text style={styles.deliveryTitle}>
+          {deliveryFee === 0 ? 'Standard delivery is on us' : 'A little closer to free delivery'}
+        </Text>
         <Text style={styles.deliveryText}>
           {untilFree > 0 && !allItemsShipFree
             ? `Add ${formatPrice(untilFree)} more for free standard delivery`
-            : 'You get free standard delivery'}
+            : 'Your order qualifies for free standard delivery.'}
         </Text>
+        <View style={styles.progressTrack} accessible accessibilityRole="progressbar"
+          accessibilityLabel="Progress toward free standard delivery"
+          accessibilityValue={{ min: 0, max: 100, now: Math.round(deliveryProgress * 100) }}>
+          <View style={[styles.progressFill, { width: `${deliveryProgress * 100}%` }]} />
+        </View>
       </View>
 
       <View style={styles.list}>
         {items.map((item) => (
           <View key={item.key} style={styles.item}>
+            <View style={styles.productRow}>
             <Pressable
               onPress={() =>
                 router.push({ pathname: '/product/[id]', params: { id: item.productId } })
@@ -134,139 +150,95 @@ export default function CartScreen() {
                     .join(' · ')}
                 </Text>
               )}
-              <Text style={styles.itemPrice}>{formatPrice(item.price)}</Text>
+              <Text style={styles.itemPrice}>{formatPrice(item.price * item.quantity)}</Text>
+              <Text style={styles.unitPrice}>{formatPrice(item.price)} each</Text>
+            </View>
+            </View>
               <View style={styles.itemActions}>
                 <QuantityStepper
                   value={item.quantity}
+                  label={`Quantity for ${item.title}`}
                   onChange={(quantity) => setQuantity(item.key, quantity)}
                   max={item.maxQuantity}
                 />
                 <Pressable
                   onPress={() => handleRemove(item)}
-                  hitSlop={8}
+                  style={({ pressed }) => [styles.removeButton, pressed && styles.removePressed]}
                   accessibilityRole="button"
                   accessibilityLabel={`Remove ${item.title}`}>
                   <Text style={styles.remove}>Remove</Text>
                 </Pressable>
               </View>
-            </View>
           </View>
         ))}
       </View>
+      <View style={styles.summary}>
+        <Text style={styles.summaryTitle} accessibilityRole="header">Order summary</Text>
+        <View style={styles.summaryRow}>
+          <Text style={styles.summaryLabel}>Items ({itemCount})</Text>
+          <Text style={styles.summaryValue}>{formatPrice(subtotal)}</Text>
+        </View>
+        <View style={styles.summaryRow}>
+          <Text style={styles.summaryLabel}>Standard delivery</Text>
+          <Text style={[styles.summaryValue, deliveryFee === 0 && styles.freeLabel]}>
+            {deliveryFee === 0 ? 'Free' : formatPrice(deliveryFee)}
+          </Text>
+        </View>
+        <View style={[styles.summaryRow, styles.summaryTotal]}>
+          <Text style={styles.summaryTitle}>Estimated total</Text>
+          <Text style={styles.summaryTitle}>{formatPrice(estimatedTotal)}</Text>
+        </View>
+        <Text style={styles.footerHint}>You can choose your delivery option at checkout.</Text>
+      </View>
+      <Pressable onPress={() => router.navigate('/')} accessibilityRole="button"
+        style={styles.continueShopping}>
+        <Text style={styles.continueText}>Continue shopping</Text>
+      </Pressable>
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: AppColors.text,
-    letterSpacing: -0.5,
-  },
-  undoBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: AppColors.text,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  undoText: {
-    flex: 1,
-    fontSize: 14,
-    color: AppColors.white,
-  },
-  undoLink: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#6EE7B7',
-  },
-  delivery: {
-    backgroundColor: AppColors.primarySoft,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  deliveryText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: AppColors.primaryPressed,
-  },
-  list: {
-    gap: 10,
-  },
-  item: {
-    flexDirection: 'row',
-    gap: 12,
-    backgroundColor: AppColors.white,
-    borderRadius: 14,
-    padding: 12,
-  },
-  thumb: {
-    width: 84,
-    height: 84,
-    borderRadius: 10,
-  },
-  itemBody: {
-    flex: 1,
-    gap: 4,
-  },
-  itemTitle: {
-    fontSize: 14,
-    lineHeight: 19,
-    color: AppColors.text,
-  },
-  itemOptions: {
-    fontSize: 13,
-    color: AppColors.textMuted,
-  },
-  itemPrice: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: AppColors.text,
-  },
-  itemActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 4,
-  },
-  remove: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: AppColors.textMuted,
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 16,
-  },
-  footerLabel: {
-    fontSize: 13,
-    color: AppColors.textMuted,
-  },
-  footerTotal: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: AppColors.text,
-  },
-  checkout: {
-    height: 50,
-    paddingHorizontal: 24,
-    borderRadius: 25,
-    backgroundColor: AppColors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkoutPressed: {
-    backgroundColor: AppColors.primaryPressed,
-  },
-  checkoutText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: AppColors.white,
-  },
+  heading: { gap: 6, paddingTop: 8 },
+  title: { fontSize: 30, fontWeight: '600', color: AppColors.text, letterSpacing: -0.8 },
+  subtitle: { fontSize: 15, color: AppColors.textMuted, lineHeight: 22 },
+  undoBar: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: AppColors.text, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14 },
+  undoText: { flex: 1, fontSize: 14, color: AppColors.white },
+  undoLink: { fontSize: 14, fontWeight: '600', color: '#6EE7B7' },
+  delivery: { backgroundColor: AppColors.primarySoft, borderRadius: 14, padding: 18, gap: 7 },
+  deliveryTitle: { fontSize: 15, fontWeight: '600', color: AppColors.primaryPressed },
+  deliveryText: { fontSize: 13, lineHeight: 20, color: AppColors.primaryPressed },
+  progressTrack: { height: 4, borderRadius: 2, backgroundColor: '#D1E9DF', overflow: 'hidden', marginTop: 8 },
+  progressFill: { height: '100%', backgroundColor: AppColors.primary, borderRadius: 2 },
+  list: { gap: 12 },
+  item: { backgroundColor: AppColors.white, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: AppColors.border, gap: 16 },
+  productRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
+  thumb: { width: 88, height: 104, borderRadius: 10 },
+  itemBody: { flex: 1, gap: 5 },
+  itemTitle: { fontSize: 16, fontWeight: '500', lineHeight: 23, color: AppColors.text },
+  itemOptions: { fontSize: 13, lineHeight: 19, color: AppColors.textMuted },
+  itemPrice: { fontSize: 17, fontWeight: '600', color: AppColors.text, marginTop: 5, fontVariant: ['tabular-nums'] },
+  unitPrice: { fontSize: 12, lineHeight: 18, color: AppColors.textMuted },
+  itemActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 },
+  removeButton: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center', borderRadius: 8 },
+  removePressed: { backgroundColor: AppColors.inputBg },
+  remove: { fontSize: 13, color: AppColors.textMuted, textDecorationLine: 'underline' },
+  summary: { padding: 20, borderRadius: 16, backgroundColor: AppColors.white, borderWidth: 1, borderColor: AppColors.border, gap: 16 },
+  summaryTitle: { fontSize: 16, fontWeight: '600', color: AppColors.text },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
+  summaryLabel: { fontSize: 14, color: AppColors.textMuted },
+  summaryValue: { fontSize: 14, fontWeight: '500', color: AppColors.text, fontVariant: ['tabular-nums'] },
+  freeLabel: { color: AppColors.primaryPressed },
+  summaryTotal: { paddingTop: 16, borderTopWidth: 1, borderTopColor: AppColors.border },
+  continueShopping: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
+  continueText: { fontSize: 14, fontWeight: '500', color: AppColors.primaryPressed },
+  footer: { gap: 14 },
+  totalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
+  totalCopy: { gap: 3 },
+  footerLabel: { fontSize: 14, fontWeight: '500', color: AppColors.text },
+  footerHint: { fontSize: 12, lineHeight: 18, color: AppColors.textMuted },
+  footerTotal: { fontSize: 24, fontWeight: '600', letterSpacing: -0.5, color: AppColors.text, fontVariant: ['tabular-nums'] },
+  checkout: { minHeight: 52, paddingVertical: 14, paddingHorizontal: 20, borderRadius: 12, backgroundColor: AppColors.primaryPressed, alignItems: 'center', justifyContent: 'center' },
+  checkoutPressed: { opacity: 0.85 },
+  checkoutText: { fontSize: 16, fontWeight: '600', color: AppColors.white, textAlign: 'center' },
 });

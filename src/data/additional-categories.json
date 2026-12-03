@@ -1,0 +1,30 @@
+[
+  {
+    "id": "iphones",
+    "name": "iPhones",
+    "imagePath": "burst/woman-holding-up-iphone.jpg",
+    "productId": "burst-012",
+    "sortOrder": 11
+  },
+  {
+    "id": "laptops",
+    "name": "Laptops",
+    "imagePath": "collection/photo01.jpg",
+    "productId": "collection-01",
+    "sortOrder": 12
+  },
+  {
+    "id": "sneakers",
+    "name": "Sneakers",
+    "imagePath": "collection/photo13.jpg",
+    "productId": "collection-13",
+    "sortOrder": 13
+  },
+  {
+    "id": "office",
+    "name": "Office accessories",
+    "imagePath": "e4.jpg",
+    "productId": "e4",
+    "sortOrder": 14
+  }
+]
