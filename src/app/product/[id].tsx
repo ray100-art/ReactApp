@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppScreen, goToShopHome } from '@/components/app-screen';
@@ -11,13 +11,15 @@ import { AppColors } from '@/constants/colors';
 import { useCart } from '@/context/cart';
 import { FREE_DELIVERY_FROM } from '@/data/checkout';
 import { getProduct, type Product } from '@/data/shop-api';
-import { useQuery } from '@/hooks/use-query';
+import { useFocusedQuery } from '@/hooks/use-focused-query';
+import { CustomerReviews } from '@/components/shop/customer-reviews';
+import { WishlistButton } from '@/components/shop/wishlist-button';
 import { formatPrice, formatSold } from '@/utils/format';
 
 // One product, e.g. /product/e1
 export default function ProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: product, isLoading, error, retry } = useQuery(() => getProduct(id), [id]);
+  const { data: product, isLoading, error, retry } = useFocusedQuery(useCallback(() => getProduct(id), [id]));
 
   if (isLoading) {
     return (
@@ -158,6 +160,7 @@ function ProductDetails({ product }: { product: Product }) {
       </View>
 
       {/* Colour, size and so on */}
+      <WishlistButton productId={product.id} />
       {(options.length > 0 || !outOfStock) && (
         <View style={styles.card}>
           {options.map((option) => {
@@ -226,6 +229,7 @@ function ProductDetails({ product }: { product: Product }) {
         <Text style={styles.sectionTitle}>About this item</Text>
         <Text style={styles.body}>{product.description}</Text>
       </View>
+      <CustomerReviews productId={product.id} />
     </AppScreen>
   );
 }

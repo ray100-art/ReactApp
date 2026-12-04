@@ -45,6 +45,9 @@ function RootNavigator() {
       <Stack.Protected guard={isSignedIn || isLoading} redirectTo="/login">
         <Stack.Screen name="checkout" />
         <Stack.Screen name="orders" />
+        <Stack.Screen name="returns" />
+        <Stack.Screen name="reviews" />
+        <Stack.Screen name="wishlist" />
         <Stack.Screen name="addresses" />
         <Stack.Screen name="order/[id]" />
         <Stack.Screen name="edit-profile" options={{ presentation: 'modal' }} />

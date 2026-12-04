@@ -81,6 +81,15 @@ export default function OrderScreen() {
       </View>
 
       <OrderProgress status={order.status} />
+      {order.status === 'Delivered' && <Pressable accessibilityRole="button" style={styles.card} onPress={() => router.push('/reviews')}>
+        <Text style={styles.sectionTitle}>Review your purchases</Text>
+        <Text style={styles.muted}>Share your experience with the items you received.</Text>
+      </Pressable>}
+      {order.status === 'Delivered' && <Pressable accessibilityRole="button" style={styles.card}
+        onPress={() => router.push({ pathname: '/returns', params: { order: order.id } })}>
+        <Text style={styles.sectionTitle}>Request a return</Text>
+        <Text style={styles.muted}>Tell us about an issue with this delivery.</Text>
+      </Pressable>}
       <Pressable accessibilityRole="button" onPress={retry} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-end' }}>
         <Text style={{ color: AppColors.primaryPressed, fontWeight: '600' }}>Refresh status</Text>
       </Pressable>

@@ -13,7 +13,7 @@ export function useFocusedQuery<T>(load: () => Promise<T>) {
     setError('');
     setData(undefined);
     load().then(value => { if (active) setData(value); })
-      .catch(() => { if (active) setError('Could not load your orders. Check your connection and try again.'); })
+      .catch(() => { if (active) setError('Could not load this. Check your connection and try again.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
     // The counter intentionally restarts the request when Retry is tapped.

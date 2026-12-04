@@ -1,0 +1,21 @@
+const fs=require('fs'),vm=require('vm'),ts=require('typescript'),assert=require('assert/strict');
+let calls=[],error=null;
+const context={exports:{},require:()=>({supabase:{async rpc(name,args){calls.push({name,args});return {error};}}})};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/data/returns-api.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,context);
+const api=context.exports;
+(async()=>{
+assert.ok(api.validateReturn('bad','A damaged product'));
+assert.ok(api.validateReturn('damaged','short'));
+assert.ok(api.validateReturn('damaged','a'.repeat(1001)));
+assert.equal(api.validateReturn('damaged','a'.repeat(10)),'');
+assert.equal(api.validateReturn('other','a'.repeat(1000)),'');
+await assert.rejects(api.requestReturn('SK-1','bad','A damaged product'));
+assert.equal(calls.length,0);
+await api.requestReturn('SK-1','damaged','  The handle arrived broken.  ');
+assert.equal(calls[0].args.p_notes,'The handle arrived broken.');
+error={message:'A return request already exists for this order'};
+await assert.rejects(api.requestReturn('SK-1','damaged','The handle arrived broken.'),/already exists/);
+error={message:'network failed'};
+await assert.rejects(api.requestReturn('SK-1','damaged','The handle arrived broken.'),/Could not submit/);
+console.log('PASS: return reasons, note boundaries, RPC payload and duplicate/network errors');
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -76,6 +76,9 @@ export default function AccountScreen() {
           <Text style={styles.sectionTitle}>Shopping activity</Text>
         </View>
         <MenuRow label="My orders" detail="Track and view your purchases" href="/orders" />
+        <MenuRow label="Wishlist" detail="Your saved items, ready when you are" href="/wishlist" />
+        <MenuRow label="To review" detail="Rate your delivered purchases" href="/reviews" />
+        <MenuRow label="Returns and refunds" detail="View your requests and their status" href="/returns" />
         <View style={styles.orderShortcuts}>
           {orderStages.filter(stage => stage.id !== 'all' && stage.id !== 'cancelled').map(stage => (
             <Pressable key={stage.id} accessibilityRole="button" style={styles.orderShortcut}
