@@ -36,6 +36,7 @@ const icons = {
   open: { ios: 'arrow.up.right', android: 'arrow_outward', web: 'arrow_outward' },
   add: { ios: 'plus', android: 'add', web: 'add' },
   edit: { ios: 'pencil', android: 'edit', web: 'edit' },
+  chart: { ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' },
 } as const;
 
 export type IconName = keyof typeof icons;

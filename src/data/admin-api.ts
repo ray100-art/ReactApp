@@ -78,7 +78,10 @@ function fail(error: { message: string }): never {
     throw new Error('This needs an admin account.');
   }
   if (/function .* does not exist|Could not find the function/i.test(message)) {
-    throw new Error('The admin database update isn’t installed yet. Run migrations 12 to 17 in Supabase.');
+    throw new Error('The admin database update isn’t installed yet. Run migrations 12 to 18 in Supabase.');
+  }
+  if (/phone_key/.test(message)) {
+    throw new Error('Searching by phone needs the latest database update. Run supabase/18_search_and_sales.sql in Supabase.');
   }
   throw new Error(message || 'Something went wrong. Please try again.');
 }
@@ -138,6 +141,74 @@ export async function getDashboard(): Promise<Dashboard> {
 }
 
 // ---------------------------------------------------------------------------
+// Sales report
+// ---------------------------------------------------------------------------
+// Worked out by admin_sales_report (supabase/18_search_and_sales.sql): every
+// order that isn't cancelled, at its total (delivery included), on the day
+// it was placed in Nairobi. Ordered value, not money received.
+
+export type SalesPeriod = '7d' | '30d' | '12w';
+
+export const SALES_PERIODS: { id: SalesPeriod; label: string; before: string }[] = [
+  { id: '7d', label: 'Last 7 days', before: 'the 7 days before' },
+  { id: '30d', label: 'Last 30 days', before: 'the 30 days before' },
+  { id: '12w', label: 'Last 12 weeks', before: 'the 12 weeks before' },
+];
+
+// One bar of the chart: a day, or a week (Monday to Sunday; this week so far)
+export type SalesBucket = { start: Date; finish: Date; orders: number; value: number };
+
+export type BestSeller = { productId: string; title: string; units: number; value: number; orders: number };
+
+export type SalesReport = {
+  period: SalesPeriod;
+  step: 'day' | 'week';
+  from: Date;
+  to: Date;
+  buckets: SalesBucket[];
+  totals: { orders: number; value: number; units: number };
+  previous: { orders: number; value: number };
+  cancelled: { orders: number; value: number };
+  bestSellers: BestSeller[];
+};
+
+type SalesReportJson = {
+  period: SalesPeriod;
+  step: 'day' | 'week';
+  from: string;
+  to: string;
+  buckets: { start: string; finish: string; orders: number; value: number }[];
+  totals: { orders: number; value: number; units: number };
+  previous: { orders: number; value: number };
+  cancelled: { orders: number; value: number };
+  best_sellers: { product_id: string; title: string; units: number; value: number; orders: number }[];
+};
+
+// "2026-12-05" -> that day at midnight on this device. The database already
+// worked out the Nairobi date, so the time zone mustn't move it again.
+function calendarDay(text: string) {
+  const [year, month, day] = text.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+export async function getSalesReport(period: SalesPeriod): Promise<SalesReport> {
+  const r = check(await supabase.rpc('admin_sales_report', { p_period: period })) as SalesReportJson;
+  return {
+    period: r.period,
+    step: r.step,
+    from: calendarDay(r.from),
+    to: calendarDay(r.to),
+    buckets: r.buckets.map((b) => ({ start: calendarDay(b.start), finish: calendarDay(b.finish), orders: b.orders, value: Number(b.value) })),
+    totals: { orders: r.totals.orders, value: Number(r.totals.value), units: r.totals.units },
+    previous: { orders: r.previous.orders, value: Number(r.previous.value) },
+    cancelled: { orders: r.cancelled.orders, value: Number(r.cancelled.value) },
+    bestSellers: r.best_sellers.map((b) => ({
+      productId: b.product_id, title: b.title, units: b.units, value: Number(b.value), orders: b.orders,
+    })),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Orders
 // ---------------------------------------------------------------------------
 
@@ -180,6 +251,18 @@ function cleanSearch(text: string) {
   return text.trim().replace(/[^\p{L}\p{N}+\- ]/gu, '').slice(0, 40);
 }
 
+// The digits of a phone search, the way the database keeps them in phone_key
+// (the last 9 digits of the number): "0712 345 678" and "+254712345678" both
+// become 712345678. Null when it isn't a phone search: it has letters (a name,
+// or an order number like SK-1042) or fewer than 4 digits.
+function phoneSearchKey(text: string) {
+  if (/\p{L}/u.test(text)) return null;
+  let digits = text.replace(/\D/g, '');
+  if (digits.startsWith('254')) digits = digits.slice(3);
+  else if (digits.startsWith('0')) digits = digits.slice(1);
+  return digits.length >= 4 ? digits.slice(-9) : null;
+}
+
 export const ORDER_PAGE_SIZE = 50;
 
 type OrderRow = {
@@ -198,6 +281,7 @@ export async function getAdminOrders(filter: OrderFilter, search: string, limit 
   const toFulfil = filter === 'ready' || filter === 'waiting' || filter === 'pending_payment' || filter === 'processing';
   const byReadiness = filter === 'ready' || filter === 'waiting';
   const words = cleanSearch(search);
+  const phoneKey = phoneSearchKey(words);
 
   // A fresh request for one stretch of the list (from, to: row numbers)
   function page(from: number, to: number) {
@@ -208,7 +292,11 @@ export async function getAdminOrders(filter: OrderFilter, search: string, limit 
       .order('id');
     if (byReadiness) request = request.eq('status', 'processing');
     else if (filter !== 'all') request = request.eq('status', filter);
-    if (words) request = request.or(`order_number.ilike.*${words}*,phone.ilike.*${words}*,recipient_name.ilike.*${words}*`);
+    if (words) {
+      // Order number, name, the phone as typed, or the phone however it was typed
+      const phone = phoneKey ? `,phone_key.like.*${phoneKey}*` : '';
+      request = request.or(`order_number.ilike.*${words}*,phone.ilike.*${words}*,recipient_name.ilike.*${words}*${phone}`);
+    }
     return request.range(from, to);
   }
 

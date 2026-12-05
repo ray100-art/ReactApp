@@ -1,5 +1,5 @@
 // Checks the shop's database rules without touching the real database:
-// loads every migration (01-17) into a throwaway in-memory Postgres and tries
+// loads every migration (01-18) into a throwaway in-memory Postgres and tries
 // the admin features as an admin, as customers, and as a signed-out visitor.
 // Run with: node scripts/check-admin-sql.mjs
 import { PGlite } from '@electric-sql/pglite';
@@ -11,7 +11,7 @@ const MIGRATIONS = [
   '05_burst_collection.sql', '06_saved_addresses.sql', '07_return_requests.sql', '08_product_reviews.sql',
   '09_wishlist.sql', '10_allow_backorders.sql', '11_restock_cancelled_orders.sql', '12_admin_role.sql',
   '13_stock_movements.sql', '14_order_admin.sql', '15_returns_admin.sql', '16_ship_lock.sql',
-  '17_product_editor.sql',
+  '17_product_editor.sql', '18_search_and_sales.sql',
 ];
 
 const db = new PGlite();
@@ -390,4 +390,77 @@ await assert.rejects(upload(ADMIN, 'product-images', 'k3.jpg'), /row-level secur
 await assert.rejects(upload(ADMIN, 'product-images', 'uploads/../k3.jpg'), /row-level security/);
 await assert.rejects(upload(ADMIN, 'avatars', 'uploads/0a1b2c3d4e62.jpg'), /row-level security/);
 
-console.log('PASS: admin-only access, oldest-first readiness, status rules, stock counts, product edits, returns, stock history, dashboard (Nairobi time), shipping lock, adding and editing products, photo uploads');
+// ---------------------------------------------------------------------------
+// 18. Phone search and the sales report
+// ---------------------------------------------------------------------------
+// However the number was typed, the phone key is its last 9 digits
+const placeWithPhone = async (phone, items) => (await as(BEN,
+  `select id from public.place_order($1::jsonb, 'standard', 'cash', 'Ben Otieno', $2, 'Kisumu', 'Oginga Odinga St 4')`,
+  [JSON.stringify(items), phone]))[0];
+const phoneOrder = await placeWithPhone('+254 798-765 432', [{ product_id: 'p2', quantity: 2 }]);
+assert.equal((await one('select phone_key from public.orders where id = $1', [phoneOrder.id])).phone_key, '798765432');
+assert.equal((await one(`select phone_key from public.orders where phone = '0712345678' limit 1`)).phone_key, '712345678');
+// An admin search for "0798 765432" looks for phone_key containing 798765432
+assert.ok((await as(ADMIN, `select id from public.orders where phone_key like '%798765432%'`)).some((r) => r.id === phoneOrder.id));
+// Customers still only see their own orders
+assert.equal((await as(ANN, 'select count(*)::int as n from public.orders where id = $1', [phoneOrder.id]))[0].n, 0);
+
+const report = async (period) => (await as(ADMIN, 'select public.admin_sales_report($1) as r', [period]))[0].r;
+await assert.rejects(as(ANN, `select public.admin_sales_report('7d')`), /Not allowed/);
+await assert.rejects(as(null, `select public.admin_sales_report('7d')`), /permission denied/);
+await assert.rejects(report('1y'), /Choose a period/);
+
+// One order 8 days ago (the 7 days before), one cancelled today
+const lastWeek = await placeWithPhone('0700000001', [{ product_id: 'p3', quantity: 4 }]);
+await rows(`update public.orders set created_at = now() - interval '8 days' where id = $1`, [lastWeek.id]);
+const cancelledToday = await placeWithPhone('0700000002', [{ product_id: 'p3', quantity: 1 }]);
+await setStatus(cancelledToday.id, 'cancelled', 'Changed my mind');
+
+// The same numbers worked out another way, straight from the orders
+const nairobiToday = (await one(`select (now() at time zone 'Africa/Nairobi')::date::text as d`)).d;
+const expected = async (fromDays, toDays) => (await one(`
+  select count(*)::int as orders, coalesce(sum(total), 0)::int as value from public.orders
+  where status <> 'cancelled'
+    and (created_at at time zone 'Africa/Nairobi')::date between $1::date - $2::int and $1::date - $3::int`,
+  [nairobiToday, fromDays, toDays]));
+
+const week = await report('7d');
+assert.equal(week.step, 'day');
+assert.equal(week.to, nairobiToday);
+assert.equal(week.buckets.length, 7, 'every day is listed, also days without orders');
+assert.equal(week.buckets.at(-1).start, nairobiToday);
+const thisWeek = await expected(6, 0);
+assert.deepEqual({ orders: week.totals.orders, value: week.totals.value }, thisWeek);
+assert.equal(week.buckets.reduce((sum, b) => sum + b.value, 0), thisWeek.value, 'the days add up to the total');
+assert.equal(week.buckets.reduce((sum, b) => sum + b.orders, 0), thisWeek.orders);
+assert.deepEqual({ orders: week.previous.orders, value: week.previous.value }, await expected(13, 7));
+assert.ok(week.previous.orders >= 1, 'the order from 8 days ago is in the period before');
+// The order placed 1 minute before today began in Nairobi (section 8) is yesterday's
+const yesterday = week.buckets.at(-2);
+assert.ok(yesterday.orders >= 1);
+const cancelledTotal = (await one('select total from public.orders where id = $1', [cancelledToday.id])).total;
+assert.ok(week.cancelled.orders >= 1 && week.cancelled.value >= cancelledTotal);
+
+// Best sellers: units from this period's orders only, most first
+const units = await one(`
+  select coalesce(sum(oi.quantity), 0)::int as n from public.order_items oi join public.orders o on o.id = oi.order_id
+  where o.status <> 'cancelled' and (o.created_at at time zone 'Africa/Nairobi')::date >= $1::date - 6`, [nairobiToday]);
+assert.equal(week.totals.units, units.n);
+assert.ok(week.best_sellers.length > 0 && week.best_sellers.length <= 10);
+for (let i = 1; i < week.best_sellers.length; i++) assert.ok(week.best_sellers[i - 1].units >= week.best_sellers[i].units);
+const p2 = week.best_sellers.find((b) => b.product_id === 'p2');
+assert.ok(p2 && p2.units >= 2 && p2.value === p2.units * 899);
+
+const month = await report('30d');
+assert.equal(month.buckets.length, 30);
+assert.deepEqual({ orders: month.totals.orders, value: month.totals.value }, await expected(29, 0));
+assert.ok(month.totals.orders > week.totals.orders, 'the order from 8 days ago is in the last 30 days');
+
+const quarter = await report('12w');
+assert.equal(quarter.step, 'week');
+assert.equal(quarter.buckets.length, 12);
+assert.equal(new Date(`${quarter.buckets[0].start}T00:00:00Z`).getUTCDay(), 1, 'weeks start on Monday');
+assert.equal(quarter.buckets.at(-1).finish, nairobiToday, 'this week so far');
+assert.equal(quarter.buckets.reduce((sum, b) => sum + b.value, 0), quarter.totals.value);
+
+console.log('PASS: admin-only access, oldest-first readiness, status rules, stock counts, product edits, returns, stock history, dashboard (Nairobi time), shipping lock, adding and editing products, photo uploads, phone search, sales report');

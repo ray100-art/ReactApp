@@ -160,7 +160,15 @@ export function CustomerQuote({ text }: { text: string }) {
 // Figures
 // ---------------------------------------------------------------------------
 
-export type Figure = { label: string; value: string; note?: string; warn?: boolean };
+// fullValue: the exact number, for screen readers, when value is shortened (KSh 2.34M)
+export type Figure = { label: string; value: string; fullValue?: string; note?: string; warn?: boolean };
+
+// What a screen reader says: "Orders: 35. Up 13% on the 7 days before".
+// A figure shown as "—" says only its note ("Paid: Payments not connected yet").
+function spokenFigure(figure: Figure) {
+  if (figure.value === '—') return `${figure.label}: ${figure.note ?? 'none'}`;
+  return `${figure.label}: ${figure.fullValue ?? figure.value}${figure.note ? `. ${figure.note}` : ''}`;
+}
 
 // Named numbers side by side. Narrower than wrapBelow, they go two to a row;
 // with large text, one per row.
@@ -177,7 +185,7 @@ export function FigureStrip({ figures, wrapBelow = 560 }: { figures: Figure[]; w
         <View key={rowIndex} style={[styles.figuresRow, rowIndex > 0 && styles.figureBorderTop]}>
           {row.map((figure, index) => (
             <View key={figure.label} style={[styles.figure, index > 0 && styles.figureBorderLeft]}
-              accessible accessibilityLabel={`${figure.label}: ${figure.note ?? figure.value}`}>
+              accessible accessibilityLabel={spokenFigure(figure)}>
               <Text style={[styles.figureLabel, figure.warn && styles.warn]}>{figure.label}</Text>
               <View>
                 <Text style={[styles.figureValue, figure.warn && styles.warn]}>{figure.value}</Text>

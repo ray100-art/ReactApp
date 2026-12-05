@@ -4,6 +4,7 @@
 //
 //   nav*      forest green: the sidebar, bottom bar and Overview header
 //   primary   emerald: the main button on a screen and the selected tab
+//   chart     emerald bars in the sales report
 //   amber*    stock shortages and anything that is waiting
 //   info*     shipping and plain information
 //   danger*   destructive actions and errors
@@ -30,6 +31,7 @@ const light = {
   primaryPressed: '#047857', // filled button background
   onPrimary: '#FFFFFF',
   primarySoft: '#E3F3EA',
+  chart: '#059669', // bars in the sales chart (at least 3:1 on surface)
 
   nav: '#0F3B2C',
   navBorder: '#1C4D3B',
@@ -82,6 +84,7 @@ export const AdminDarkColors: AdminPalette = {
   primaryPressed: '#167A58',
   onPrimary: '#FFFFFF',
   primarySoft: '#173A2D',
+  chart: '#10B981',
 
   nav: '#12372A',
   navBorder: '#20493A',

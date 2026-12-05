@@ -12,6 +12,7 @@ export default function AdminLayout() {
       <Stack.Screen name="product/edit/[id]" />
       <Stack.Screen name="returns" />
       <Stack.Screen name="return/[id]" />
+      <Stack.Screen name="sales" />
     </Stack>
   );
 }

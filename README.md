@@ -69,7 +69,7 @@ Shoppers see backorders on the product page (for example, "2 in stock, 3 on back
 
 ## Shop admin
 
-The app has admin screens for running the shop: an overview of what needs doing, orders, products and stock, and return requests. Only accounts listed in the database's `admins` table can open them. Everyone else is sent back to the shop. The database also checks this on every admin action, so hiding the screens isn't the only protection. The app never holds a Supabase service key.
+The app has admin screens for running the shop: an overview of what needs doing, orders, products and stock, return requests and a sales report. Only accounts listed in the database's `admins` table can open them. Everyone else is sent back to the shop. The database also checks this on every admin action, so hiding the screens isn't the only protection. The app never holds a Supabase service key.
 
 ### Setting it up
 
@@ -80,6 +80,7 @@ The app has admin screens for running the shop: an overview of what needs doing,
    - `supabase/15_returns_admin.sql`: handling return requests.
    - `supabase/16_ship_lock.sql`: makes **Mark as shipped** safe when two admins work at once (it locks the order's products while checking stock).
    - `supabase/17_product_editor.sql`: adding products, editing their details, and uploading product photos (admins only).
+   - `supabase/18_search_and_sales.sql`: finding orders by phone number however it was typed, and the sales report.
 2. Make your own account an admin. Sign up in the app first, then run this with your email:
 
    ```sql
@@ -100,8 +101,10 @@ The app has admin screens for running the shop: an overview of what needs doing,
 - An order can only be marked **Shipped** when every unit in it is on the shelf. Shelf units go to the oldest orders first, so the order list shows which orders are ready and which are still waiting for stock.
 - Cancelling an order puts its units back into stock. Marking a return **Received** lets you choose whether its units go back into stock. Leave that off for damaged goods.
 - **Refunded** only records that you've sent the money. Payments aren't connected yet, so nothing is paid from the app.
+- **Search orders** by order number, customer name or phone. A phone search finds the order however the number was typed: `0712 345 678`, `+254712345678` and `712345678` all find the same orders.
+- **Sales report**: **More → Sales report**, or **Sales report** next to Today on the Overview. Pick the last 7 days, 30 days or 12 weeks to see the ordered value per day (or per week), how it compares with the period before, and the 10 best sellers. Point at or tap a bar for its numbers, or use **Show as table**. It counts every order that isn't cancelled, at its total including delivery, on the day it was placed (Nairobi time). That's ordered value, not money received: payments aren't connected yet, and refunds aren't taken off.
 - Notes you add to orders and returns are for staff only. Customers see the new status, not your notes.
 
 ### Checking the SQL
 
-`node scripts/check-admin-sql.mjs` runs migrations `01`–`15` in a temporary in-memory database and tests the admin rules: who can act, stock maths, ready-to-ship, and order and return status changes. It doesn't touch your real Supabase project.
+`node scripts/check-admin-sql.mjs` runs migrations `01`–`18` in a temporary in-memory database and tests the admin rules: who can act, stock maths, ready-to-ship, order and return status changes, adding and editing products, phone search and the sales report. It doesn't touch your real Supabase project.
