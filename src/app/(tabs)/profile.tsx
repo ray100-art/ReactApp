@@ -17,7 +17,7 @@ const stageIcons: Record<string, IconName> = {
 export default function AccountScreen() {
   const styles = useThemedStyles(createStyles);
   const { colors, mode } = useAppearance();
-  const { user, signOut } = useAuth();
+  const { user, signOut, isAdmin } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
   // A sign-out error belongs to the session it happened in: hide it once someone else (or no one) is signed in
   const [failedSignOut, setFailedSignOut] = useState<{ userId: string; message: string } | null>(null);
@@ -119,6 +119,16 @@ export default function AccountScreen() {
               <MenuRow icon="pin" label="Saved addresses" href="/addresses" />
             </View>
           </View>
+
+          {/* Only accounts in the database's admins table see this */}
+          {isAdmin && (
+            <View style={styles.group}>
+              <Text style={styles.groupLabel} accessibilityRole="header">Shop admin</Text>
+              <View style={styles.card}>
+                <MenuRow icon="package" label="Admin" detail="Orders, stock, products and returns" href={'/admin' as Href} />
+              </View>
+            </View>
+          )}
         </>}
 
         <View style={styles.group}>

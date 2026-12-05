@@ -66,3 +66,36 @@ Stock can go below zero: -3 means 3 units are owed to customers, and `order_item
 Run `supabase/11_restock_cancelled_orders.sql` after `10`. When you change an order's status to `cancelled`, its units go back into stock and its `sold` count drops. Changing it back takes them again. Deleting an order that hasn't shipped also returns its units. Re-running `02_seed.sql` updates the listings but leaves stock and sold counts alone.
 
 Shoppers see backorders on the product page (for example, "2 in stock, 3 on backorder"), in My orders and on the order page, until the order ships.
+
+## Shop admin
+
+The app has admin screens for running the shop: an overview of what needs doing, orders, products and stock, and return requests. Only accounts listed in the database's `admins` table can open them. Everyone else is sent back to the shop. The database also checks this on every admin action, so hiding the screens isn't the only protection. The app never holds a Supabase service key.
+
+### Setting it up
+
+1. In the Supabase SQL Editor, run these files one at a time, in this order. Each must finish without errors before you run the next.
+   - `supabase/12_admin_role.sql`: who is an admin, and what admins can read.
+   - `supabase/13_stock_movements.sql`: a log of every stock change, plus restock and stock-count actions.
+   - `supabase/14_order_admin.sql`: order status changes, the ready-to-ship check and the overview.
+   - `supabase/15_returns_admin.sql`: handling return requests.
+2. Make your own account an admin. Sign up in the app first, then run this with your email:
+
+   ```sql
+   insert into public.admins (user_id)
+   select id from auth.users where email = 'you@example.com';
+   ```
+
+   To remove an admin, run `delete from public.admins where user_id = '…';`.
+3. Sign out of the app and back in. **Account → Shop admin → Admin** now appears.
+
+### Using it
+
+- **Restock from the product's admin page** (Products → the product → Restock → **Add to stock**), not by editing `stock` in the Table Editor. The button adds to stock and records why. Table Editor edits are still logged, but only as "manual edit". Use **Count stock** when you've counted what's on the shelf; the app works out the right number, keeping units already promised to unshipped orders in mind.
+- An order can only be marked **Shipped** when every unit in it is on the shelf. Shelf units go to the oldest orders first, so the order list shows which orders are ready and which are still waiting for stock.
+- Cancelling an order puts its units back into stock. Marking a return **Received** lets you choose whether its units go back into stock. Leave that off for damaged goods.
+- **Refunded** only records that you've sent the money. Payments aren't connected yet, so nothing is paid from the app.
+- Notes you add to orders and returns are for staff only. Customers see the new status, not your notes.
+
+### Checking the SQL
+
+`node scripts/check-admin-sql.mjs` runs migrations `01`–`15` in a temporary in-memory database and tests the admin rules: who can act, stock maths, ready-to-ship, and order and return status changes. It doesn't touch your real Supabase project.

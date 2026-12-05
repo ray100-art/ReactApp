@@ -22,6 +22,18 @@ const icons = {
   close: { ios: 'xmark', android: 'close', web: 'close' },
   truck: { ios: 'truck.box', android: 'local_shipping', web: 'local_shipping' },
   image: { ios: 'photo', android: 'image', web: 'image' },
+  // Used by the admin screens
+  dashboard: { ios: 'square.grid.2x2', android: 'dashboard', web: 'dashboard' },
+  receipt: { ios: 'doc.text', android: 'receipt_long', web: 'receipt_long' },
+  tag: { ios: 'tag', android: 'sell', web: 'sell' },
+  more: { ios: 'ellipsis.circle', android: 'more_horiz', web: 'more_horiz' },
+  store: { ios: 'storefront', android: 'storefront', web: 'storefront' },
+  clock: { ios: 'clock', android: 'schedule', web: 'schedule' },
+  refresh: { ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' },
+  warning: { ios: 'exclamationmark.triangle', android: 'warning', web: 'warning' },
+  palette: { ios: 'circle.lefthalf.filled', android: 'contrast', web: 'contrast' },
+  back: { ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' },
+  open: { ios: 'arrow.up.right', android: 'arrow_outward', web: 'arrow_outward' },
 } as const;
 
 export type IconName = keyof typeof icons;

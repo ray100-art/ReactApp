@@ -31,7 +31,7 @@ function NavigationAppearance({ children }: { children: React.ReactNode }) {
 
 // Decides which screens the user is allowed to see
 function RootNavigator() {
-  const { isSignedIn, isLoading } = useAuth();
+  const { isSignedIn, isLoading, isAdmin, isCheckingAdmin } = useAuth();
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
@@ -60,6 +60,13 @@ function RootNavigator() {
         <Stack.Screen name="addresses" />
         <Stack.Screen name="order/[id]" />
         <Stack.Screen name="edit-profile" options={{ presentation: 'modal' }} />
+      </Stack.Protected>
+
+      {/* Admin screens: only for accounts in the database's admins table.
+          Everyone else is sent to the shop. The database also refuses admin
+          reads and changes from anyone else, so this is not the only lock. */}
+      <Stack.Protected guard={isAdmin || isLoading || isCheckingAdmin} redirectTo="/">
+        <Stack.Screen name="admin" />
       </Stack.Protected>
     </Stack>
   );

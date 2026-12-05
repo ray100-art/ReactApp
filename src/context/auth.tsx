@@ -18,6 +18,8 @@ type AuthContextValue = {
   user: User | null; // null = signed out
   isSignedIn: boolean;
   isLoading: boolean; // true while we check for a saved sign-in at start-up
+  isAdmin: boolean; // may use the admin screens (listed in the database's admins table)
+  isCheckingAdmin: boolean; // true while we ask the database whether this account is an admin
   signUp: (name: string, email: string, password: string) => Promise<AuthResult & { needsEmailConfirmation?: boolean }>;
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signOut: () => Promise<AuthResult>;
@@ -64,6 +66,28 @@ function userFromSession(session: Session | null): User | null {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // Which account the admin answer is for, so a different account never inherits it
+  const [adminCheck, setAdminCheck] = useState<{ userId: string; isAdmin: boolean } | null>(null);
+  const userId = user?.id;
+
+  // Ask the database whether this account is an admin. Only the database can
+  // say yes, and it checks again on every admin action, so this only decides
+  // whether to show the admin screens. Any problem (e.g. offline, or the admin
+  // migration not run yet) means "not an admin".
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    Promise.resolve(supabase.rpc('is_admin'))
+      .then(({ data, error }) => {
+        if (active) setAdminCheck({ userId, isAdmin: !error && data === true });
+      })
+      .catch(() => {
+        if (active) setAdminCheck({ userId, isAdmin: false });
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
   // The profile (in our profiles table) has the latest name, e.g. after Edit profile
   async function loadProfileName(userId: string) {
@@ -178,6 +202,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     isSignedIn: user !== null,
     isLoading,
+    isAdmin: !!userId && adminCheck?.userId === userId && adminCheck.isAdmin,
+    isCheckingAdmin: !!userId && adminCheck?.userId !== userId,
     signUp,
     signIn,
     signOut,

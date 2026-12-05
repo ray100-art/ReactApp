@@ -1,0 +1,566 @@
+// Everything the admin screens read and change, in one place.
+//
+// Reading: admins may read all orders, products and returns (the database's
+// security rules allow it only for accounts in the admins table).
+// Changing: only through the admin_* database functions, which check again
+// that you're an admin and enforce the shop's rules (e.g. an order can only
+// ship when all its items are in stock). Their error messages are written
+// for you, so screens show them as they are.
+
+import { supabase } from '@/lib/supabase';
+
+import { STATUS_LABELS, type OrderStatus } from './orders-api';
+import { photoFromPath, type Photo } from './shop-api';
+
+// ---------------------------------------------------------------------------
+// Shared
+// ---------------------------------------------------------------------------
+
+export type DbOrderStatus = 'pending_payment' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
+export type ReturnStatus = 'requested' | 'approved' | 'declined' | 'received' | 'refunded';
+
+// Where an unshipped order stands
+export type Readiness = 'ready' | 'waiting_for_stock' | 'awaiting_payment';
+
+export const READINESS_LABELS: Record<Readiness, string> = {
+  ready: 'Ready to ship',
+  waiting_for_stock: 'Waiting for stock',
+  awaiting_payment: 'Awaiting payment',
+};
+
+export const RETURN_STATUS_LABELS: Record<ReturnStatus, string> = {
+  requested: 'Requested',
+  approved: 'Approved',
+  declined: 'Declined',
+  received: 'Received',
+  refunded: 'Refunded',
+};
+
+export const RETURN_REASON_LABELS: Record<string, string> = {
+  damaged: 'Damaged',
+  wrong_item: 'Wrong item',
+  missing_items: 'Missing items',
+  not_as_described: 'Not as described',
+  other: 'Other',
+};
+
+// What an admin may do next with an order (the database enforces the same)
+export const ORDER_NEXT_STEPS: Record<DbOrderStatus, DbOrderStatus[]> = {
+  pending_payment: ['processing', 'cancelled'],
+  processing: ['shipped', 'cancelled'],
+  shipped: ['delivered', 'cancelled'],
+  cancelled: ['processing'],
+  delivered: [],
+};
+
+export const RETURN_NEXT_STEPS: Record<ReturnStatus, ReturnStatus[]> = {
+  requested: ['approved', 'declined'],
+  approved: ['received'],
+  received: ['refunded'],
+  declined: [],
+  refunded: [],
+};
+
+export const LOW_STOCK_LIMIT = 5;
+
+export function orderStatusLabel(status: string): OrderStatus {
+  return STATUS_LABELS[status] ?? 'Processing';
+}
+
+// Supabase reports problems as { error }. Turn them into thrown errors with
+// a message worth showing.
+function fail(error: { message: string }): never {
+  const message = error.message ?? '';
+  if (/fetch|network/i.test(message)) {
+    throw new Error("Couldn't connect. Check your internet connection and try again.");
+  }
+  if (/permission denied|Not allowed/i.test(message)) {
+    throw new Error('This needs an admin account.');
+  }
+  if (/function .* does not exist|Could not find the function/i.test(message)) {
+    throw new Error('The admin database update isn’t installed yet. Run migrations 12 to 15 in Supabase.');
+  }
+  throw new Error(message || 'Something went wrong. Please try again.');
+}
+
+function check<T>(result: { data: T | null; error: { message: string } | null }): T {
+  if (result.error) fail(result.error);
+  return result.data as T;
+}
+
+// ---------------------------------------------------------------------------
+// Overview
+// ---------------------------------------------------------------------------
+
+export type Dashboard = {
+  readyToShip: number;
+  waitingForStock: number;
+  awaitingPayment: number;
+  restockNeededCount: number;
+  restockNeeded: { productId: string; title: string; owed: number; ordersWaiting: number }[];
+  returnRequests: number;
+  lowStockCount: number;
+  lowStock: { productId: string; title: string; stock: number }[];
+  today: { orders: number; orderedValue: number };
+  oldest: { id: string; orderNumber: string; customer: string; total: number; createdAt: Date; state: Readiness }[];
+};
+
+type DashboardJson = {
+  ready_to_ship: number;
+  waiting_for_stock: number;
+  awaiting_payment: number;
+  restock_needed_count: number;
+  restock_needed: { product_id: string; title: string; owed: number; orders_waiting: number }[];
+  return_requests: number;
+  low_stock_count: number;
+  low_stock: { product_id: string; title: string; stock: number }[];
+  today: { orders: number; ordered_value: number };
+  oldest: { id: string; order_number: string; customer: string; total: number; created_at: string; state: Readiness }[];
+};
+
+export async function getDashboard(): Promise<Dashboard> {
+  const d = check(await supabase.rpc('admin_dashboard', { p_low_stock: LOW_STOCK_LIMIT })) as DashboardJson;
+  return {
+    readyToShip: d.ready_to_ship,
+    waitingForStock: d.waiting_for_stock,
+    awaitingPayment: d.awaiting_payment,
+    restockNeededCount: d.restock_needed_count,
+    restockNeeded: d.restock_needed.map((r) => ({ productId: r.product_id, title: r.title, owed: r.owed, ordersWaiting: r.orders_waiting })),
+    returnRequests: d.return_requests,
+    lowStockCount: d.low_stock_count,
+    lowStock: d.low_stock.map((p) => ({ productId: p.product_id, title: p.title, stock: p.stock })),
+    today: { orders: d.today.orders, orderedValue: d.today.ordered_value },
+    oldest: d.oldest.map((o) => ({
+      id: o.id, orderNumber: o.order_number, customer: o.customer, total: o.total,
+      createdAt: new Date(o.created_at), state: o.state,
+    })),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Orders
+// ---------------------------------------------------------------------------
+
+export type OrderFilter = 'ready' | 'waiting' | DbOrderStatus | 'all';
+
+export const ORDER_FILTERS: { id: OrderFilter; label: string }[] = [
+  { id: 'ready', label: 'Ready to ship' },
+  { id: 'waiting', label: 'Waiting for stock' },
+  { id: 'pending_payment', label: 'Awaiting payment' },
+  { id: 'processing', label: 'Processing' },
+  { id: 'shipped', label: 'Shipped' },
+  { id: 'delivered', label: 'Delivered' },
+  { id: 'cancelled', label: 'Cancelled' },
+  { id: 'all', label: 'All' },
+];
+
+export type AdminOrderSummary = {
+  id: string;
+  orderNumber: string;
+  status: DbOrderStatus;
+  customer: string;
+  phone: string;
+  total: number;
+  pieces: number;
+  createdAt: Date;
+  readiness?: Readiness; // only for orders that haven't shipped
+  unitsShort: number;
+};
+
+type ReadinessRow = { order_id: string; status: DbOrderStatus; ready: boolean; units_short: number };
+
+function readinessOf(row: ReadinessRow | undefined): Readiness | undefined {
+  if (!row) return undefined;
+  if (row.status === 'pending_payment') return 'awaiting_payment';
+  return row.ready ? 'ready' : 'waiting_for_stock';
+}
+
+// Characters that mean something in database filters are removed from searches
+function cleanSearch(text: string) {
+  return text.trim().replace(/[^\p{L}\p{N}+\- ]/gu, '').slice(0, 40);
+}
+
+export const ORDER_PAGE_SIZE = 50;
+
+// Unshipped orders (to fulfil) come oldest first; finished ones newest first
+export async function getAdminOrders(filter: OrderFilter, search: string, limit = ORDER_PAGE_SIZE): Promise<AdminOrderSummary[]> {
+  const toFulfil = filter === 'ready' || filter === 'waiting' || filter === 'pending_payment' || filter === 'processing';
+  let request = supabase
+    .from('orders')
+    .select('id, order_number, status, recipient_name, phone, total, created_at, order_items (quantity)')
+    .order('created_at', { ascending: toFulfil });
+  if (filter === 'ready' || filter === 'waiting') request = request.eq('status', 'processing');
+  else if (filter !== 'all') request = request.eq('status', filter);
+
+  const words = cleanSearch(search);
+  if (words) request = request.or(`order_number.ilike.*${words}*,phone.ilike.*${words}*,recipient_name.ilike.*${words}*`);
+
+  // For "Ready" and "Waiting" we filter after reading readiness, so read more rows
+  const wanted = filter === 'ready' || filter === 'waiting' ? 1000 : limit;
+  const [orders, readiness] = await Promise.all([
+    request.range(0, wanted - 1),
+    supabase.rpc('admin_order_readiness'),
+  ]);
+  const rows = check(orders) as {
+    id: string; order_number: string; status: DbOrderStatus; recipient_name: string; phone: string;
+    total: number; created_at: string; order_items: { quantity: number }[];
+  }[];
+  const ready = new Map((check(readiness) as ReadinessRow[]).map((r) => [r.order_id, r]));
+
+  const list = rows.map((row): AdminOrderSummary => ({
+    id: row.id,
+    orderNumber: row.order_number,
+    status: row.status,
+    customer: row.recipient_name,
+    phone: row.phone,
+    total: row.total,
+    pieces: row.order_items.reduce((sum, item) => sum + item.quantity, 0),
+    createdAt: new Date(row.created_at),
+    readiness: readinessOf(ready.get(row.id)),
+    unitsShort: ready.get(row.id)?.units_short ?? 0,
+  }));
+  if (filter === 'ready') return list.filter((o) => o.readiness === 'ready').slice(0, limit);
+  if (filter === 'waiting') return list.filter((o) => o.readiness === 'waiting_for_stock').slice(0, limit);
+  return list;
+}
+
+export type AdminOrderLine = {
+  id: number;
+  productId: string;
+  title: string;
+  price: number;
+  quantity: number;
+  short: number; // units still waiting for stock (0 once shipped)
+  options: Record<string, string>;
+  image?: Photo;
+};
+
+export type OrderEvent = { id: number; from: DbOrderStatus; to: DbOrderStatus; note: string | null; createdAt: Date };
+
+export type AdminOrder = {
+  id: string;
+  orderNumber: string;
+  status: DbOrderStatus;
+  readiness?: Readiness;
+  createdAt: Date;
+  updatedAt: Date;
+  customer: string;
+  phone: string;
+  town: string;
+  address: string;
+  delivery: string;
+  payment: string;
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+  lines: AdminOrderLine[];
+  events: OrderEvent[];
+};
+
+export async function getAdminOrder(orderNumber: string): Promise<AdminOrder | null> {
+  const row = check(await supabase
+    .from('orders')
+    .select('*, order_items (*), order_events (*)')
+    .eq('order_number', orderNumber)
+    .maybeSingle()) as null | {
+      id: string; order_number: string; status: DbOrderStatus; created_at: string; updated_at?: string;
+      recipient_name: string; phone: string; town: string; address_details: string;
+      delivery_option: string; payment_method: string; subtotal: number; delivery_fee: number; total: number;
+      order_items: { id: number; product_id: string; title: string; price: number; quantity: number; options: Record<string, string> | null; image_path: string | null }[];
+      order_events: { id: number; from_status: DbOrderStatus; to_status: DbOrderStatus; note: string | null; created_at: string }[];
+    };
+  if (!row) return null;
+
+  const unshipped = row.status === 'pending_payment' || row.status === 'processing';
+  const shortages = unshipped
+    ? new Map((check(await supabase.rpc('admin_order_lines', { p_order_id: row.id })) as { order_item_id: number; short: number }[])
+      .map((l) => [l.order_item_id, l.short]))
+    : new Map<number, number>();
+  const lines = row.order_items
+    .sort((a, b) => a.id - b.id)
+    .map((item) => ({
+      id: item.id,
+      productId: item.product_id,
+      title: item.title,
+      price: item.price,
+      quantity: item.quantity,
+      short: shortages.get(item.id) ?? 0,
+      options: item.options ?? {},
+      image: photoFromPath(item.image_path),
+    }));
+  const anyShort = lines.some((line) => line.short > 0);
+
+  return {
+    id: row.id,
+    orderNumber: row.order_number,
+    status: row.status,
+    readiness: !unshipped ? undefined : row.status === 'pending_payment' ? 'awaiting_payment' : anyShort ? 'waiting_for_stock' : 'ready',
+    createdAt: new Date(row.created_at),
+    updatedAt: new Date(row.updated_at ?? row.created_at),
+    customer: row.recipient_name,
+    phone: row.phone,
+    town: row.town,
+    address: row.address_details,
+    delivery: row.delivery_option,
+    payment: row.payment_method,
+    subtotal: row.subtotal,
+    deliveryFee: row.delivery_fee,
+    total: row.total,
+    lines,
+    events: row.order_events
+      .sort((a, b) => a.id - b.id)
+      .map((e) => ({ id: e.id, from: e.from_status, to: e.to_status, note: e.note, createdAt: new Date(e.created_at) })),
+  };
+}
+
+export async function setOrderStatus(orderId: string, status: DbOrderStatus, note: string) {
+  check(await supabase.rpc('admin_set_order_status', { p_order_id: orderId, p_status: status, p_note: note.trim() || null }));
+}
+
+// ---------------------------------------------------------------------------
+// Products
+// ---------------------------------------------------------------------------
+
+export type ProductFilter = 'all' | 'owed' | 'low' | 'off_sale' | 'no_backorder';
+
+export const PRODUCT_FILTERS: { id: ProductFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'owed', label: 'Owed' },
+  { id: 'low', label: 'Low stock' },
+  { id: 'off_sale', label: 'Off sale' },
+  { id: 'no_backorder', label: 'Backorder off' },
+];
+
+export type AdminProduct = {
+  id: string;
+  title: string;
+  categoryId: string;
+  price: number;
+  originalPrice: number | null;
+  isActive: boolean;
+  allowBackorder: boolean;
+  stock: number;
+  sold: number;
+  image?: Photo;
+  unshippedUnits: number; // in orders that haven't shipped
+  onShelf: number; // physically in the shop: stock + unshipped units
+  owed: number; // units customers are waiting for
+  ordersWaiting: number;
+};
+
+type ProductRow = {
+  id: string; title: string; category_id: string; price: number; original_price: number | null;
+  is_active: boolean; allow_backorder?: boolean; stock: number; sold: number; image_path: string | null;
+};
+type StockRow = { product_id: string; unshipped_units: number; owed: number; orders_waiting: number };
+
+function toAdminProduct(row: ProductRow, stock: StockRow | undefined): AdminProduct {
+  const unshippedUnits = stock?.unshipped_units ?? 0;
+  return {
+    id: row.id,
+    title: row.title,
+    categoryId: row.category_id,
+    price: row.price,
+    originalPrice: row.original_price,
+    isActive: row.is_active,
+    allowBackorder: row.allow_backorder === true,
+    stock: row.stock,
+    sold: row.sold,
+    image: photoFromPath(row.image_path),
+    unshippedUnits,
+    onShelf: Math.max(0, row.stock + unshippedUnits),
+    owed: stock?.owed ?? 0,
+    ordersWaiting: stock?.orders_waiting ?? 0,
+  };
+}
+
+const PRODUCT_COLUMNS = 'id, title, category_id, price, original_price, is_active, allow_backorder, stock, sold, image_path';
+
+export async function getAdminProducts(filter: ProductFilter, search: string): Promise<AdminProduct[]> {
+  const rows: ProductRow[] = [];
+  const words = cleanSearch(search);
+  for (let offset = 0; ; offset += 500) {
+    let request = supabase.from('products').select(PRODUCT_COLUMNS).order('title').order('id');
+    if (words) request = request.or(`title.ilike.*${words}*,id.ilike.*${words}*`);
+    if (filter === 'off_sale') request = request.eq('is_active', false);
+    if (filter === 'no_backorder') request = request.eq('allow_backorder', false);
+    if (filter === 'low') request = request.eq('is_active', true).gte('stock', 1).lte('stock', LOW_STOCK_LIMIT);
+    const page = check(await request.range(offset, offset + 499)) as ProductRow[];
+    rows.push(...page);
+    if (page.length < 500) break;
+  }
+  const stock = new Map((check(await supabase.rpc('admin_product_stock')) as StockRow[]).map((s) => [s.product_id, s]));
+  const products = rows.map((row) => toAdminProduct(row, stock.get(row.id)));
+  return filter === 'owed' ? products.filter((p) => p.owed > 0).sort((a, b) => b.owed - a.owed) : products;
+}
+
+export type StockReason = 'order' | 'cancel' | 'uncancel' | 'order_deleted' | 'restock' | 'adjustment' | 'return' | 'manual_edit';
+
+export const STOCK_REASON_LABELS: Record<StockReason, string> = {
+  order: 'Ordered',
+  cancel: 'Order cancelled',
+  uncancel: 'Order restored',
+  order_deleted: 'Order deleted',
+  restock: 'Restocked',
+  adjustment: 'Stock count',
+  return: 'Return received',
+  manual_edit: 'Edited in Supabase',
+};
+
+export type StockMovement = {
+  id: number;
+  change: number;
+  stockAfter: number;
+  reason: StockReason;
+  orderNumber?: string;
+  note: string | null;
+  actor: string | null; // who did it (a user id); empty for Table Editor edits
+  createdAt: Date;
+};
+
+export async function getAdminProduct(id: string): Promise<{ product: AdminProduct; history: StockMovement[] } | null> {
+  const [productResult, stockResult, historyResult] = await Promise.all([
+    supabase.from('products').select(PRODUCT_COLUMNS).eq('id', id).maybeSingle(),
+    supabase.rpc('admin_product_stock'),
+    supabase.from('stock_movements').select('*').eq('product_id', id).order('id', { ascending: false }).limit(50),
+  ]);
+  const row = check(productResult) as ProductRow | null;
+  if (!row) return null;
+  const stock = (check(stockResult) as StockRow[]).find((s) => s.product_id === id);
+  const movements = check(historyResult) as {
+    id: number; change: number; stock_after: number; reason: StockReason; order_id: string | null; note: string | null;
+    actor: string | null; created_at: string;
+  }[];
+
+  // Show order numbers, not internal ids
+  const orderIds = [...new Set(movements.map((m) => m.order_id).filter((v): v is string => !!v))];
+  const numbers = new Map<string, string>();
+  if (orderIds.length > 0) {
+    const orders = check(await supabase.from('orders').select('id, order_number').in('id', orderIds)) as { id: string; order_number: string }[];
+    orders.forEach((o) => numbers.set(o.id, o.order_number));
+  }
+
+  return {
+    product: toAdminProduct(row, stock),
+    history: movements.map((m) => ({
+      id: m.id,
+      change: m.change,
+      stockAfter: m.stock_after,
+      reason: m.reason,
+      orderNumber: m.order_id ? numbers.get(m.order_id) : undefined,
+      note: m.note,
+      actor: m.actor ?? null,
+      createdAt: new Date(m.created_at),
+    })),
+  };
+}
+
+export async function restockProduct(id: string, units: number, note: string) {
+  check(await supabase.rpc('admin_restock', { p_product_id: id, p_units: units, p_note: note.trim() || null }));
+}
+
+export async function countStock(id: string, countedOnShelf: number, note: string) {
+  check(await supabase.rpc('admin_adjust_stock', { p_product_id: id, p_counted: countedOnShelf, p_note: note.trim() }));
+}
+
+export async function updateProduct(id: string, changes: { price: number; originalPrice: number | null; isActive: boolean; allowBackorder: boolean }) {
+  check(await supabase.rpc('admin_update_product', {
+    p_product_id: id,
+    p_price: changes.price,
+    p_original_price: changes.originalPrice,
+    p_is_active: changes.isActive,
+    p_allow_backorder: changes.allowBackorder,
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// Returns
+// ---------------------------------------------------------------------------
+
+export type ReturnFilter = 'open' | ReturnStatus | 'all';
+
+export const RETURN_FILTERS: { id: ReturnFilter; label: string }[] = [
+  { id: 'open', label: 'To handle' },
+  { id: 'requested', label: 'Requested' },
+  { id: 'approved', label: 'Approved' },
+  { id: 'received', label: 'Received' },
+  { id: 'refunded', label: 'Refunded' },
+  { id: 'declined', label: 'Declined' },
+  { id: 'all', label: 'All' },
+];
+
+export type AdminReturnSummary = {
+  id: string;
+  status: ReturnStatus;
+  reason: string;
+  orderNumber: string;
+  customer: string;
+  total: number;
+  createdAt: Date;
+};
+
+type ReturnRow = {
+  id: string; status: ReturnStatus; reason: string; notes: string; created_at: string; restocked?: boolean;
+  orders: { id: string; order_number: string; recipient_name: string; phone: string; total: number } | null;
+};
+
+export async function getAdminReturns(filter: ReturnFilter): Promise<AdminReturnSummary[]> {
+  let request = supabase
+    .from('return_requests')
+    .select('id, status, reason, notes, created_at, orders (id, order_number, recipient_name, phone, total)')
+    .order('created_at', { ascending: filter === 'open' || filter === 'requested' });
+  if (filter === 'open') request = request.in('status', ['requested', 'approved', 'received']);
+  else if (filter !== 'all') request = request.eq('status', filter);
+  const rows = check(await request.limit(200)) as unknown as ReturnRow[];
+  return rows.map((row) => ({
+    id: row.id,
+    status: row.status,
+    reason: RETURN_REASON_LABELS[row.reason] ?? row.reason,
+    orderNumber: row.orders?.order_number ?? '',
+    customer: row.orders?.recipient_name ?? '',
+    total: row.orders?.total ?? 0,
+    createdAt: new Date(row.created_at),
+  }));
+}
+
+export type ReturnEvent = { id: number; from: ReturnStatus; to: ReturnStatus; note: string | null; restocked: boolean; createdAt: Date };
+
+export type AdminReturn = AdminReturnSummary & {
+  notes: string;
+  restocked: boolean;
+  phone: string;
+  items: { title: string; quantity: number }[];
+  events: ReturnEvent[];
+};
+
+export async function getAdminReturn(id: string): Promise<AdminReturn | null> {
+  const row = check(await supabase
+    .from('return_requests')
+    .select('*, orders (id, order_number, recipient_name, phone, total, order_items (title, quantity)), return_events (*)')
+    .eq('id', id)
+    .maybeSingle()) as null | (ReturnRow & {
+      orders: ReturnRow['orders'] & { order_items: { title: string; quantity: number }[] };
+      return_events: { id: number; from_status: ReturnStatus; to_status: ReturnStatus; note: string | null; restocked: boolean; created_at: string }[];
+    });
+  if (!row) return null;
+  return {
+    id: row.id,
+    status: row.status,
+    reason: RETURN_REASON_LABELS[row.reason] ?? row.reason,
+    notes: row.notes,
+    restocked: row.restocked === true,
+    orderNumber: row.orders?.order_number ?? '',
+    customer: row.orders?.recipient_name ?? '',
+    phone: row.orders?.phone ?? '',
+    total: row.orders?.total ?? 0,
+    createdAt: new Date(row.created_at),
+    items: row.orders?.order_items ?? [],
+    events: row.return_events
+      .sort((a, b) => a.id - b.id)
+      .map((e) => ({ id: e.id, from: e.from_status, to: e.to_status, note: e.note, restocked: e.restocked, createdAt: new Date(e.created_at) })),
+  };
+}
+
+export async function setReturnStatus(id: string, status: ReturnStatus, note: string, restock: boolean) {
+  check(await supabase.rpc('admin_set_return_status', { p_return_id: id, p_status: status, p_note: note.trim() || null, p_restock: restock }));
+}

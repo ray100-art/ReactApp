@@ -7,3 +7,13 @@
   --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
   --font-serif: Georgia, 'Times New Roman', serif;
 }
+
+/* Admin screens only: a clear ring around whatever the keyboard has focused.
+   (The admin areas carry data-admin; customer screens are unchanged.) */
+[data-admin] :focus-visible {
+  outline: 2px solid #3B82F6 !important;
+  outline-offset: 2px;
+}
+[data-admin='nav'] :focus-visible {
+  outline-color: #6EE7B7 !important;
+}

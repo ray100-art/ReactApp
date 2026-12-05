@@ -1,17 +1,6 @@
-import {
-  Tabs,
-  TabList,
-  TabSlot,
-  TabTrigger,
-  type TabListProps,
-  type TabTriggerSlotProps,
-} from 'expo-router/ui';
-import { Pressable, StyleSheet, Text, View, type PressableProps } from 'react-native';
+import { Tabs, TabList, TabSlot, TabTrigger } from 'expo-router/ui';
 
-import { SokoniLogo } from '@/components/brand';
-import type { Palette } from '@/constants/colors';
-import { useThemedStyles } from '@/context/appearance';
-import { MaxContentWidth } from '@/constants/theme';
+import { WebTabButton as TabButton, WebTopBar as TopBar } from '@/components/web-tab-bar';
 import { useCart } from '@/context/cart';
 
 // The web tab bar: a white bar across the top with the Sokoni name and the tabs.
@@ -43,77 +32,3 @@ export default function AppTabs() {
     </Tabs>
   );
 }
-
-function TopBar({ children, style, ...props }: TabListProps) {
-  const styles = useThemedStyles(createStyles);
-
-  return (
-    <View {...props} style={[style, styles.bar]}>
-      <View style={styles.inner}>
-        <View style={styles.brand}>
-          <SokoniLogo size={30} />
-        </View>
-        {children}
-      </View>
-    </View>
-  );
-}
-
-function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps) {
-  const styles = useThemedStyles(createStyles);
-
-  return (
-    <Pressable
-      // The slot props include a ref typed for a View; Pressable accepts the rest as-is
-      {...(props as PressableProps)}
-      style={({ pressed }) => [styles.tab, isFocused && styles.tabFocused, pressed && styles.pressed]}>
-      <Text style={[styles.tabText, isFocused && styles.tabTextFocused]}>{children}</Text>
-    </Pressable>
-  );
-}
-
-const createStyles = (AppColors: Palette) => StyleSheet.create({
-  bar: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: AppColors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: AppColors.border,
-  },
-  inner: {
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  brand: {
-    marginRight: 'auto',
-  },
-  tab: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 18,
-  },
-  tabFocused: {
-    backgroundColor: AppColors.primarySoft,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  tabText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: AppColors.label,
-  },
-  tabTextFocused: {
-    fontWeight: '700',
-    color: AppColors.link,
-  },
-});

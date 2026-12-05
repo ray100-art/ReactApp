@@ -23,11 +23,12 @@ type AppScreenProps = {
   inTabs?: boolean;
   title?: string; // shows a top bar with a back arrow and this title
   footer?: ReactNode; // pinned to the bottom, e.g. "Add to cart"
+  wide?: boolean; // use more of a laptop screen (admin pages)
 };
 
 // The frame every shop screen sits in: safe areas, scrolling, keyboard
 // handling, an optional back-arrow header and an optional pinned footer.
-export function AppScreen({ children, inTabs = false, title, footer }: AppScreenProps) {
+export function AppScreen({ children, inTabs = false, title, footer, wide = false }: AppScreenProps) {
   const styles = useThemedStyles(createStyles);
   const { isDark } = useAppearance();
 
@@ -49,12 +50,12 @@ export function AppScreen({ children, inTabs = false, title, footer }: AppScreen
             { paddingTop: 16 + webTopSpace },
             { paddingBottom: inTabs && !footer ? BottomTabInset + 32 : 32 },
           ]}>
-          <View style={styles.inner}>{children}</View>
+          <View style={[styles.inner, wide && styles.innerWide]}>{children}</View>
         </ScrollView>
 
         {footer && (
           <View style={styles.footer}>
-            <View style={styles.inner}>{footer}</View>
+            <View style={[styles.inner, wide && styles.innerWide]}>{footer}</View>
           </View>
         )}
       </KeyboardAvoidingView>
@@ -119,6 +120,9 @@ const createStyles = (AppColors: Palette) => StyleSheet.create({
     width: '100%',
     maxWidth: MaxContentWidth,
     gap: 20,
+  },
+  innerWide: {
+    maxWidth: 1120,
   },
   header: {
     flexDirection: 'row',

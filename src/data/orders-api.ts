@@ -73,7 +73,8 @@ type OrderRow = {
   order_items?: OrderItemRow[];
 };
 
-const STATUS_LABELS: Record<string, OrderStatus> = {
+// Database status -> the words shown in the app (also used by the admin screens)
+export const STATUS_LABELS: Record<string, OrderStatus> = {
   pending_payment: 'Awaiting payment',
   processing: 'Processing',
   shipped: 'Shipped',
