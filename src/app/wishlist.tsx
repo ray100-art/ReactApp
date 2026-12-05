@@ -8,10 +8,12 @@ import type { Palette } from '@/constants/colors';
 import { useThemedStyles } from '@/context/appearance';
 import { useAuth } from '@/context/auth';
 import { photoFromPath } from '@/data/shop-api';
-import { getWishlist, setWishlisted } from '@/data/wishlist-api';
+import { getWishlist, priceDrop, setWishlisted } from '@/data/wishlist-api';
 import { useFocusedQuery } from '@/hooks/use-focused-query';
 import { formatPrice } from '@/utils/format';
 
+// Saved items, newest first, with their price and stock now. An item that's
+// cheaper than when it was saved says so.
 export default function WishlistScreen() {
   const { user } = useAuth();
   return user ? <Wishlist key={user.id} userId={user.id} /> : <AppScreen title="Wishlist"><LoadingState label="Loading account" /></AppScreen>;
@@ -38,11 +40,14 @@ function Wishlist({ userId }: { userId: string }) {
         <Text style={styles.count}>{data.length} saved {data.length === 1 ? 'item' : 'items'}</Text>
         {data.map(item => {
           const product = item.products;
+          const drop = priceDrop(item);
           return <View key={item.product_id} style={styles.card}>
             <ProductImage source={product ? photoFromPath(product.image_path) : undefined} style={styles.image} />
             <View style={styles.details}>
               <Text style={styles.title}>{product?.title ?? 'Item no longer available'}</Text>
-              {product && <><Text style={styles.price}>{formatPrice(product.price)}</Text><Text style={styles.intro}>{product.stock > 0 ? 'In stock' : product.allow_backorder ? 'Available on backorder' : 'Sold out'}</Text></>}
+              {product && <><Text style={styles.price}>{formatPrice(product.price)}</Text>
+                {drop > 0 && <Text style={styles.drop}>{formatPrice(drop)} less than when you saved it</Text>}
+                <Text style={styles.intro}>{product.stock > 0 ? 'In stock' : product.allow_backorder ? 'Available on backorder' : 'Sold out'}</Text></>}
               <View style={styles.actions}>
                 {product && <Pressable accessibilityRole="button" style={styles.action} onPress={() => router.push({ pathname: '/product/[id]', params: { id: item.product_id } })}><Text style={styles.link}>View item</Text></Pressable>}
                 <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${product?.title ?? 'unavailable item'} from wishlist`} disabled={!!removing} style={styles.action} onPress={() => remove(item.product_id)}><Text style={styles.intro}>{removing === item.product_id ? 'Removing…' : 'Remove'}</Text></Pressable>
@@ -65,4 +70,5 @@ const createStyles = (AppColors: Palette) => StyleSheet.create({
   action: { minHeight: 44, justifyContent: 'center' },
   link: { fontSize: 14, fontWeight: '600', color: AppColors.link },
   error: { color: AppColors.error },
+  drop: { alignSelf: 'flex-start', fontSize: 13, fontWeight: '700', color: AppColors.success, backgroundColor: AppColors.successBg, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
 });

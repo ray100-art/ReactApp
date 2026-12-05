@@ -10,14 +10,18 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/shop/states';
 import type { Palette } from '@/constants/colors';
 import { useAppearance, useThemedStyles } from '@/context/appearance';
 import { deliveryOptions, paymentMethods } from '@/data/checkout';
-import { BACKORDER_NOTE, backorderedUnits, getOrder } from '@/data/orders-api';
+import { BACKORDER_NOTE, backorderedUnits, getOrder, getOrderTimeline } from '@/data/orders-api';
+import { getMyReviews, type MyReview } from '@/data/reviews-api';
 import { useFocusedQuery } from '@/hooks/use-focused-query';
 import { useAuth } from '@/context/auth';
 import { OrderProgress } from '@/components/shop/order-progress';
+import { Stars } from '@/components/shop/stars';
 import { formatDate, formatPrice } from '@/utils/format';
 
 // One order, e.g. /order/SK-10001. Straight after checkout it's opened
 // with ?placed=1, which adds the "Thank you" banner at the top.
+// Order progress shows when each step happened. Once delivered, each item
+// has "Write a review" (or your review of it, to edit).
 export default function OrderScreen() {
   const styles = useThemedStyles(createStyles);
   const { colors: AppColors } = useAppearance();
@@ -25,7 +29,17 @@ export default function OrderScreen() {
   const { id, placed } = useLocalSearchParams<{ id: string; placed?: string }>();
   const { user } = useAuth();
   const userId = user?.id;
-  const { data: order, isLoading, error, retry } = useFocusedQuery(useCallback(() => userId ? getOrder(id) : Promise.resolve(null), [id, userId]));
+  const { data, isLoading, error, retry } = useFocusedQuery(useCallback(async () => {
+    if (!userId) return null;
+    const [found, events] = await Promise.all([getOrder(id), getOrderTimeline(id)]);
+    if (!found) return null;
+    // Your reviews, to show next to delivered items (left out if they can't load)
+    const reviews = found.status === 'Delivered'
+      ? await getMyReviews(userId).catch(() => null)
+      : null;
+    return { order: found, events, reviews };
+  }, [id, userId]));
+  const order = data?.order;
 
   if (isLoading) {
     return (
@@ -99,11 +113,7 @@ export default function OrderScreen() {
         </View>
       )}
 
-      <OrderProgress status={order.status} />
-      {order.status === 'Delivered' && <Pressable accessibilityRole="button" style={styles.card} onPress={() => router.push('/reviews')}>
-        <Text style={styles.sectionTitle}>Review your purchases</Text>
-        <Text style={styles.muted}>Share your experience with the items you received.</Text>
-      </Pressable>}
+      <OrderProgress status={order.status} createdAt={order.createdAt} events={data?.events} />
       {order.status === 'Delivered' && <Pressable accessibilityRole="button" style={styles.card}
         onPress={() => router.push({ pathname: '/returns', params: { order: order.id } })}>
         <Text style={styles.sectionTitle}>Request a return</Text>
@@ -135,6 +145,10 @@ export default function OrderScreen() {
                 <Text style={styles.itemBackorder}>
                   {item.backordered === item.quantity ? 'On backorder' : `${item.backordered} of ${item.quantity} on backorder`}
                 </Text>
+              )}
+              {order.status === 'Delivered' && data?.reviews && (
+                <ReviewLink itemKey={item.key} title={item.title}
+                  review={data.reviews.find((review) => String(review.order_item_id) === item.key)} />
               )}
             </View>
           </View>
@@ -175,7 +189,24 @@ export default function OrderScreen() {
   );
 }
 
+// Under a delivered item: "Write a review", or your stars with "Edit review"
+function ReviewLink({ itemKey, title, review }: { itemKey: string; title: string; review?: MyReview }) {
+  const styles = useThemedStyles(createStyles);
+  const openReview = () => router.push({ pathname: '/reviews', params: { item: itemKey } });
+  return (
+    <Pressable onPress={openReview} accessibilityRole="button"
+      accessibilityLabel={review ? `Your review of ${title}: ${review.rating} out of 5 stars. Edit review` : `Write a review of ${title}`}
+      style={({ pressed }) => [styles.reviewLink, pressed && styles.buttonPressedLight]}>
+      {review && <Stars rating={review.rating} size={14} />}
+      <Text style={styles.reviewLinkText}>{review ? 'Edit review' : 'Write a review'}</Text>
+    </Pressable>
+  );
+}
+
 const createStyles = (AppColors: Palette) => StyleSheet.create({
+  reviewLink: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, alignSelf: 'flex-start' },
+  reviewLinkText: { fontSize: 14, fontWeight: '600', color: AppColors.link },
+  buttonPressedLight: { opacity: 0.7 },
   thanks: {
     backgroundColor: AppColors.primarySoft,
     borderRadius: 16,

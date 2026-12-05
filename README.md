@@ -67,6 +67,17 @@ Run `supabase/11_restock_cancelled_orders.sql` after `10`. When you change an or
 
 Shoppers see backorders on the product page (for example, "2 in stock, 3 on backorder"), in My orders and on the order page, until the order ships.
 
+## Order tracking, reviews and wishlist
+
+Run `supabase/20_reviews_and_tracking.sql` once in the SQL Editor, after `19`. Then:
+
+- **Order tracking**: an order page shows when each step happened: placed, preparing to ship, on the way, delivered, or when it was cancelled. Shoppers see only the status and time, never staff notes.
+- **Reviews**: once an order is delivered, each item on its page has **Write a review**, or your stars and **Edit review** if you've written one. **Account → My reviews** lists items to review and your reviews, with **Edit** and **Remove**. A removed review's item can be reviewed again. Reviews are public without the shopper's name.
+- **Product pages** show the average rating, how many reviews gave each number of stars, and the reviews, 10 at a time with **Show more reviews**.
+- **Wishlist** items that got cheaper since you saved them say so, e.g. "KSh 200 less than when you saved it". Items saved before you run `20` count from that day's price.
+
+Until `20` has run, order pages show the steps without dates, product pages show the 20 newest reviews, and editing or removing a review shows a message asking for the update.
+
 ## Shop admin
 
 The app has admin screens for running the shop: an overview of what needs doing, orders, products and stock, return requests and reports. Only accounts listed in the database's `admins` table can open them. Everyone else is sent back to the shop. The database also checks this on every admin action, so hiding the screens isn't the only protection. The app never holds a Supabase service key.
@@ -114,4 +125,4 @@ The app has admin screens for running the shop: an overview of what needs doing,
 
 ### Checking the SQL
 
-`node scripts/check-admin-sql.mjs` runs migrations `01`–`19` in a temporary in-memory database and tests the admin rules: who can act, stock maths, ready-to-ship, order and return status changes, adding and editing products, phone search, the sales report and orders by status. It doesn't touch your real Supabase project.
+`node scripts/check-admin-sql.mjs` runs migrations `01`–`20` in a temporary in-memory database and tests the admin rules: who can act, stock maths, ready-to-ship, order and return status changes, adding and editing products, phone search, the sales report and orders by status. It also tests the shopper features from `20`: order timelines, editing reviews, review pages and wishlist prices. It doesn't touch your real Supabase project.

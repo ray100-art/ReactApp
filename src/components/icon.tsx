@@ -19,6 +19,7 @@ const icons = {
   help: { ios: 'questionmark.circle', android: 'help', web: 'help' },
   person: { ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' },
   check: { ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' },
+  tick: { ios: 'checkmark', android: 'check', web: 'check' },
   close: { ios: 'xmark', android: 'close', web: 'close' },
   truck: { ios: 'truck.box', android: 'local_shipping', web: 'local_shipping' },
   image: { ios: 'photo', android: 'image', web: 'image' },

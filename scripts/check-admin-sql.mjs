@@ -1,5 +1,5 @@
 // Checks the shop's database rules without touching the real database:
-// loads every migration (01-19) into a throwaway in-memory Postgres and tries
+// loads every migration (01-20) into a throwaway in-memory Postgres and tries
 // the admin features as an admin, as customers, and as a signed-out visitor.
 // Run with: node scripts/check-admin-sql.mjs
 import { PGlite } from '@electric-sql/pglite';
@@ -12,6 +12,7 @@ const MIGRATIONS = [
   '09_wishlist.sql', '10_allow_backorders.sql', '11_restock_cancelled_orders.sql', '12_admin_role.sql',
   '13_stock_movements.sql', '14_order_admin.sql', '15_returns_admin.sql', '16_ship_lock.sql',
   '17_product_editor.sql', '18_search_and_sales.sql', '19_reports.sql',
+  '20_reviews_and_tracking.sql',
 ];
 
 const db = new PGlite();
@@ -517,4 +518,89 @@ assert.ok(owedNow.owed >= 2, 'units ordered beyond stock are owed');
 assert.equal(owedNow.owed, (await productStock('p1')).owed);
 assert.ok(pricey.id && backordered.id);
 
-console.log('PASS: admin-only access, oldest-first readiness, status rules, stock counts, product edits, returns, stock history, dashboard (Nairobi time), shipping lock, adding and editing products, photo uploads, phone search, sales report, orders by status, best sellers by value');
+// ---------------------------------------------------------------------------
+// 20. Shoppers: order timeline, editing reviews, review pages, wishlist prices
+// ---------------------------------------------------------------------------
+await rows(`update public.products set stock = 50, is_active = true where id = 'p4'`);
+const annOrder = await order(ANN, [{ product_id: 'p4', quantity: 1 }]);
+await setStatus(annOrder.id, 'shipped');
+await setStatus(annOrder.id, 'delivered');
+
+// The timeline: only the shopper's own order, status and time only
+const timeline = (uid) => as(uid, 'select * from public.get_my_order_timeline($1)', [annOrder.order_number]);
+const annTimeline = await timeline(ANN);
+assert.deepEqual(annTimeline.map((e) => e.status), ['shipped', 'delivered']);
+assert.deepEqual(Object.keys(annTimeline[0]).sort(), ['changed_at', 'status'], 'no staff notes or names');
+assert.equal((await timeline(BEN)).length, 0, "another shopper sees nothing");
+await assert.rejects(as(null, `select * from public.get_my_order_timeline('x')`), /permission denied/);
+
+// Review, then edit it: only its writer can, and the product's totals follow
+const annItem = (await one('select id from public.order_items where order_id = $1', [annOrder.id])).id;
+const reviewId = (await as(ANN, 'select public.submit_review($1, 2, $2) as id', [annItem, 'Stopped charging after a week.']))[0].id;
+const p4 = async () => one('select rating::float as rating, review_count from public.products where id = $1', ['p4']);
+assert.deepEqual(await p4(), { rating: 2, review_count: 1 });
+await assert.rejects(as(BEN, 'select public.update_review($1, 5, $2)', [reviewId, 'Not my review to change']), /could not be found/);
+await assert.rejects(as(ANN, 'select public.update_review($1, 6, $2)', [reviewId, 'Six stars is too many']), /rating from 1 to 5/);
+await assert.rejects(as(ANN, 'select public.update_review($1, 4, $2)', [reviewId, 'Short']), /10 to 1,000/);
+await as(ANN, 'select public.update_review($1, 4, $2)', [reviewId, '  The seller replaced it. Works well now.  ']);
+const changed = await one('select rating, body, updated_at from public.product_reviews where id = $1', [reviewId]);
+assert.equal(changed.rating, 4);
+assert.equal(changed.body, 'The seller replaced it. Works well now.', 'spaces trimmed');
+assert.ok(changed.updated_at);
+assert.deepEqual(await p4(), { rating: 4, review_count: 1 });
+await assert.rejects(as(null, 'select public.update_review($1, 4, $2)', [reviewId, 'Signed out visitors cannot']), /permission denied/);
+
+// The public review page: summary, 10 at a time, and "edited"
+const reviewPage = async (product, offset = 0) => (await as(null, 'select public.product_reviews_page($1, $2) as r', [product, offset]))[0].r;
+let page = await reviewPage('p4');
+assert.equal(page.summary.count, 1);
+assert.equal(Number(page.summary.average), 4);
+assert.deepEqual(page.summary.ratings, [0, 0, 0, 1, 0], 'counts of 1 to 5 stars');
+assert.equal(page.reviews[0].edited, true);
+assert.equal(page.has_more, false);
+assert.deepEqual(Object.keys(page.reviews[0]).sort(), ['body', 'created_at', 'edited', 'id', 'rating'], 'nothing about who wrote it');
+// 11 more reviews of p4 (straight into the table, from other purchases)
+await rows(`
+  insert into public.product_reviews (order_item_id, product_id, user_id, rating, body, created_at)
+  select oi.id, 'p4', o.user_id, 1 + (row_number() over (order by oi.id))::int % 5, 'A review for paging tests',
+         now() - (row_number() over (order by oi.id)) * interval '1 hour'
+  from public.order_items oi join public.orders o on o.id = oi.order_id
+  where oi.id <> $1 and not exists (select 1 from public.product_reviews r where r.order_item_id = oi.id)
+  order by oi.id limit 11`, [annItem]);
+page = await reviewPage('p4');
+assert.equal(page.summary.count, 12);
+assert.equal(page.summary.ratings.reduce((a, b) => a + b, 0), 12);
+assert.equal(page.reviews.length, 10);
+assert.equal(page.has_more, true);
+assert.equal(page.reviews[0].id, reviewId, 'newest first');
+const second = await reviewPage('p4', 10);
+assert.equal(second.reviews.length, 2);
+assert.equal(second.has_more, false);
+assert.equal(new Set([...page.reviews, ...second.reviews].map((r) => r.id)).size, 12, 'no review twice');
+// Off-sale products show no reviews
+await rows(`update public.products set is_active = false where id = 'p4'`);
+assert.equal((await reviewPage('p4')).summary.count, 0);
+await rows(`update public.products set is_active = true where id = 'p4'`);
+
+// Removing a review: only its writer; the purchase can then be reviewed again
+await assert.rejects(as(BEN, 'select public.delete_review($1)', [reviewId]), /could not be found/);
+await as(ANN, 'select public.delete_review($1)', [reviewId]);
+assert.equal((await one('select count(*)::int as n from public.product_reviews where id = $1', [reviewId])).n, 0);
+assert.equal((await p4()).review_count, 11);
+await as(ANN, 'select public.submit_review($1, 5, $2)', [annItem, 'Reviewed again after removing it.']);
+await rows(`delete from public.product_reviews where product_id = 'p4'`);
+await rows(`select public.refresh_product_rating('p4')`);
+assert.deepEqual(await p4(), { rating: 0, review_count: 0 }, 'no reviews: no rating');
+
+// Wishlist remembers the price when saved, and keeps the first one
+await as(ANN, `select public.set_wishlist('p4', true)`);
+const savedPrice = async () => (await one(`select saved_price from public.wishlist where user_id = $1 and product_id = 'p4'`, [ANN])).saved_price;
+const p4Price = (await one(`select price from public.products where id = 'p4'`)).price;
+assert.equal(await savedPrice(), p4Price);
+await rows(`update public.products set price = price - 200 where id = 'p4'`);
+await as(ANN, `select public.set_wishlist('p4', true)`);
+assert.equal(await savedPrice(), p4Price, 'saving again keeps the first price');
+assert.equal((await as(ANN, `select w.saved_price - p.price as drop from public.wishlist w join public.products p on p.id = w.product_id where w.product_id = 'p4'`))[0].drop, 200);
+await assert.rejects(as(ANN, `update public.wishlist set saved_price = 1`), /permission denied/);
+
+console.log('PASS: admin-only access, oldest-first readiness, status rules, stock counts, product edits, returns, stock history, dashboard (Nairobi time), shipping lock, adding and editing products, photo uploads, phone search, sales report, orders by status, best sellers by value, order timeline, editing reviews, review pages, wishlist prices');

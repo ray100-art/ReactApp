@@ -190,3 +190,21 @@ export async function getOrder(orderNumber: string): Promise<Order | null> {
   if (error) throw new Error(errorMessage(error));
   return data ? toOrder(data as unknown as OrderRow) : null;
 }
+
+// ---------------------------------------------------------------------------
+// When each step happened
+// ---------------------------------------------------------------------------
+
+export type OrderEvent = { status: OrderStatus; at: Date };
+
+// The dates an order changed status (shipped, delivered, …), oldest first,
+// from get_my_order_timeline (supabase/20_reviews_and_tracking.sql). The dates
+// are extra detail: if they can't be loaded (no connection, or the database
+// update hasn't been run) the order page simply shows the steps without them.
+export async function getOrderTimeline(orderNumber: string): Promise<OrderEvent[]> {
+  const { data, error } = await supabase.rpc('get_my_order_timeline', { p_order_number: orderNumber });
+  if (error || !Array.isArray(data)) return [];
+  return (data as { status: string; changed_at: string }[])
+    .filter((row) => row.status in STATUS_LABELS)
+    .map((row) => ({ status: STATUS_LABELS[row.status], at: new Date(row.changed_at) }));
+}
