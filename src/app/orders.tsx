@@ -6,8 +6,9 @@ import { AppScreen, goToShopHome } from '@/components/app-screen';
 import { OrderStatusBadge } from '@/components/shop/order-status';
 import { ProductImage } from '@/components/shop/product-image';
 import { EmptyState, ErrorState, LoadingState } from '@/components/shop/states';
-import { AppColors } from '@/constants/colors';
-import { getMyOrders } from '@/data/orders-api';
+import type { Palette } from '@/constants/colors';
+import { useThemedStyles } from '@/context/appearance';
+import { BACKORDER_NOTE, backorderedUnits, getMyOrders } from '@/data/orders-api';
 import { useFocusedQuery } from '@/hooks/use-focused-query';
 import { useAuth } from '@/context/auth';
 import { getOrderStage, orderStages, orderStatusDetail } from '@/data/order-stages';
@@ -15,6 +16,8 @@ import { formatDate, formatPrice } from '@/utils/format';
 
 // Every order the shopper has placed, newest first
 export default function OrdersScreen() {
+  const styles = useThemedStyles(createStyles);
+
   const { status } = useLocalSearchParams<{ status?: string }>();
   const { user } = useAuth();
   const userId = user?.id;
@@ -82,7 +85,9 @@ export default function OrdersScreen() {
               </View>
               <OrderStatusBadge status={order.status} />
             </View>
-            <Text style={styles.statusDetail}>{orderStatusDetail[order.status]}</Text>
+            <Text style={styles.statusDetail}>
+              {backorderedUnits(order) > 0 ? BACKORDER_NOTE : orderStatusDetail[order.status]}
+            </Text>
             <View style={styles.thumbs}>
               {order.items.slice(0, 4).map((item) => (
                 <ProductImage
@@ -104,16 +109,16 @@ export default function OrdersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  filter: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: AppColors.border, backgroundColor: AppColors.white },
+  filter: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: AppColors.border, backgroundColor: AppColors.surface },
   filterSelected: { borderColor: AppColors.primary, backgroundColor: AppColors.primarySoft },
   filterText: { fontSize: 13, color: AppColors.textMuted },
-  filterTextSelected: { fontSize: 13, fontWeight: '600', color: AppColors.primaryPressed },
+  filterTextSelected: { fontSize: 13, fontWeight: '600', color: AppColors.link },
   refresh: { minHeight: 44, alignSelf: 'flex-end', justifyContent: 'center' },
   statusDetail: { fontSize: 14, lineHeight: 21, color: AppColors.textMuted },
   card: {
-    backgroundColor: AppColors.white,
+    backgroundColor: AppColors.surface,
     borderRadius: 16,
     padding: 16,
     gap: 12,

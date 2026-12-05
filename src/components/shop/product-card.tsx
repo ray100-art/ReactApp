@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useThemedStyles } from '@/context/appearance';
 import type { Product } from '@/data/shop-api';
 import { formatPrice, formatSold } from '@/utils/format';
 
@@ -11,6 +12,8 @@ import { ProductImage } from './product-image';
 // One product tile in a grid: picture, title, price, rating and sales.
 // Tapping it opens the product page.
 export function ProductCard({ product }: { product: Product }) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/product/[id]', params: { id: product.id } })}
@@ -37,6 +40,8 @@ export function ProductCard({ product }: { product: Product }) {
 // A grid of product cards: 2 columns on phones, more on tablets and computers.
 // Used by Home, Category and Search.
 export function ProductGrid({ products }: { products: Product[] }) {
+  const styles = useThemedStyles(createStyles);
+
   const { width } = useWindowDimensions();
   const columns = width >= 900 ? 4 : width >= 600 ? 3 : 2;
   const cellWidth = `${100 / columns}%` as const;
@@ -52,7 +57,7 @@ export function ProductGrid({ products }: { products: Product[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -63,7 +68,7 @@ const styles = StyleSheet.create({
   },
   card: {
     flex: 1,
-    backgroundColor: AppColors.white,
+    backgroundColor: AppColors.surface,
     borderRadius: 12,
     overflow: 'hidden',
   },
@@ -94,6 +99,6 @@ const styles = StyleSheet.create({
   freeShipping: {
     fontSize: 12,
     fontWeight: '600',
-    color: AppColors.primary,
+    color: AppColors.link,
   },
 });

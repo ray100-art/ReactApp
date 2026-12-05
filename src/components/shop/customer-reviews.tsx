@@ -1,11 +1,14 @@
 import { useCallback } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useThemedStyles } from '@/context/appearance';
 import { getProductReviews } from '@/data/reviews-api';
 import { useFocusedQuery } from '@/hooks/use-focused-query';
 import { formatDate } from '@/utils/format';
 
 export function CustomerReviews({ productId }: { productId: string }) {
+  const styles = useThemedStyles(createStyles);
+
   const { data = [], isLoading, error, retry } = useFocusedQuery(useCallback(() => getProductReviews(productId), [productId]));
   return <View style={styles.card}>
     <Text style={styles.title}>Customer reviews</Text>
@@ -22,12 +25,12 @@ export function CustomerReviews({ productId }: { productId: string }) {
     </>}
   </View>;
 }
-const styles = StyleSheet.create({
-  card: { padding: 20, gap: 14, backgroundColor: AppColors.white, borderRadius: 16 },
+const createStyles = (AppColors: Palette) => StyleSheet.create({
+  card: { padding: 20, gap: 14, backgroundColor: AppColors.surface, borderRadius: 16 },
   title: { fontSize: 16, fontWeight: '600', color: AppColors.text },
   body: { fontSize: 14, lineHeight: 21, color: AppColors.label },
   caption: { fontSize: 12, lineHeight: 18, color: AppColors.textMuted },
-  link: { fontSize: 14, fontWeight: '500', color: AppColors.primaryPressed },
+  link: { fontSize: 14, fontWeight: '500', color: AppColors.link },
   action: { minHeight: 44, justifyContent: 'center' },
   review: { borderTopWidth: 1, borderTopColor: AppColors.border, paddingTop: 14, gap: 8 },
 });

@@ -9,7 +9,8 @@ import {
   type TextInputProps,
 } from 'react-native';
 
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useAppearance, useThemedStyles } from '@/context/appearance';
 
 // Everything a normal TextInput accepts, plus a few extras of our own
 type TextFieldProps = Omit<TextInputProps, 'style' | 'secureTextEntry'> & {
@@ -34,6 +35,9 @@ export function TextField({
   onBlur,
   ...inputProps
 }: TextFieldProps) {
+  const styles = useThemedStyles(createStyles);
+  const { colors: AppColors } = useAppearance();
+
   const [isFocused, setIsFocused] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const hasError = !!error;
@@ -82,7 +86,7 @@ export function TextField({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   labelRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -109,7 +113,7 @@ const styles = StyleSheet.create({
   },
   boxFocused: {
     borderColor: AppColors.primary,
-    backgroundColor: AppColors.white,
+    backgroundColor: AppColors.surface,
   },
   boxError: {
     borderColor: AppColors.error,
@@ -123,7 +127,7 @@ const styles = StyleSheet.create({
   toggle: {
     fontSize: 14,
     fontWeight: '600',
-    color: AppColors.primary,
+    color: AppColors.link,
   },
   error: {
     fontSize: 13,

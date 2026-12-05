@@ -34,10 +34,13 @@ type ProductRow = {
   free_shipping: boolean;
   is_flash_deal: boolean;
   image_path: string | null;
+  allow_backorder?: boolean; // missing until supabase/10_allow_backorders.sql has run
 };
 
-const PRODUCT_COLUMNS =
-  'id, category_id, title, description, price, original_price, rating, review_count, sold, stock, options, free_shipping, is_flash_deal, image_path';
+// '*' rather than a column list: allow_backorder only exists once
+// 10_allow_backorders.sql has run, and naming a missing column fails the whole
+// request. Without it, products keep the old stock limits (see maxOrderQuantity).
+const PRODUCT_COLUMNS = '*';
 
 // "p1.jpg" -> the photo's public web address in the product-images bucket
 export function photoFromPath(path: string | null | undefined): Photo | undefined {
@@ -62,6 +65,7 @@ function toProduct(row: ProductRow): Product {
     reviewCount: row.review_count,
     sold: row.sold,
     stock: row.stock,
+    allowBackorder: row.allow_backorder === true,
     options: row.options ?? [],
     freeShipping: row.free_shipping,
     isFlashDeal: row.is_flash_deal,
@@ -100,6 +104,15 @@ export async function getProduct(id: string): Promise<Product | null> {
   if (!isSupabaseConfigured) return sample.products.find((p) => p.id === id) ?? null;
   const row = check(await supabase.from('products').select(PRODUCT_COLUMNS).eq('id', id).maybeSingle());
   return row ? toProduct(row as ProductRow) : null;
+}
+
+// The latest details of several products at once (e.g. everything in the cart).
+// Products that are no longer on sale are simply missing from the result.
+export async function getProductsByIds(ids: string[]): Promise<Product[]> {
+  if (ids.length === 0) return [];
+  if (!isSupabaseConfigured) return sample.products.filter((p) => ids.includes(p.id));
+  const rows = check(await supabase.from('products').select(PRODUCT_COLUMNS).in('id', ids));
+  return (rows as ProductRow[]).map(toProduct);
 }
 
 export type ProductFilter = {

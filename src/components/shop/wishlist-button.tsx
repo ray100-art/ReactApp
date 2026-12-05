@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useThemedStyles } from '@/context/appearance';
 import { useAuth } from '@/context/auth';
 import { isWishlisted, setWishlisted } from '@/data/wishlist-api';
 import { useFocusedQuery } from '@/hooks/use-focused-query';
@@ -12,6 +13,8 @@ export function WishlistButton({ productId }: { productId: string }) {
 }
 
 function SaveButton({ userId, productId }: { userId?: string; productId: string }) {
+  const styles = useThemedStyles(createStyles);
+
   const { data: saved, isLoading, error, retry } = useFocusedQuery(useCallback(
     () => userId ? isWishlisted(userId, productId) : Promise.resolve(false), [userId, productId]));
   const [busy, setBusy] = useState(false);
@@ -37,9 +40,9 @@ function SaveButton({ userId, productId }: { userId?: string; productId: string 
     {!!(message || error) && <Text accessibilityRole="alert" style={styles.error}>{message || error}</Text>}
   </View>;
 }
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   group: { gap: 8 },
-  button: { minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: AppColors.border, backgroundColor: AppColors.white, justifyContent: 'center', alignItems: 'center', padding: 12 },
-  label: { color: AppColors.primaryPressed, fontSize: 14, fontWeight: '600' },
+  button: { minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: AppColors.border, backgroundColor: AppColors.surface, justifyContent: 'center', alignItems: 'center', padding: 12 },
+  label: { color: AppColors.link, fontSize: 14, fontWeight: '600' },
   error: { color: AppColors.error, fontSize: 13 },
 });

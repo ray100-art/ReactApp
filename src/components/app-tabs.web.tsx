@@ -9,7 +9,8 @@ import {
 import { Pressable, StyleSheet, Text, View, type PressableProps } from 'react-native';
 
 import { SokoniLogo } from '@/components/brand';
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useThemedStyles } from '@/context/appearance';
 import { MaxContentWidth } from '@/constants/theme';
 import { useCart } from '@/context/cart';
 
@@ -44,6 +45,8 @@ export default function AppTabs() {
 }
 
 function TopBar({ children, style, ...props }: TabListProps) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View {...props} style={[style, styles.bar]}>
       <View style={styles.inner}>
@@ -57,6 +60,8 @@ function TopBar({ children, style, ...props }: TabListProps) {
 }
 
 function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <Pressable
       // The slot props include a ref typed for a View; Pressable accepts the rest as-is
@@ -67,7 +72,7 @@ function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   bar: {
     position: 'absolute',
     top: 0,
@@ -77,7 +82,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
-    backgroundColor: AppColors.white,
+    backgroundColor: AppColors.surface,
     borderBottomWidth: 1,
     borderBottomColor: AppColors.border,
   },
@@ -109,6 +114,6 @@ const styles = StyleSheet.create({
   },
   tabTextFocused: {
     fontWeight: '700',
-    color: AppColors.primaryPressed,
+    color: AppColors.link,
   },
 });

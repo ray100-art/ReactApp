@@ -1,11 +1,14 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useThemedStyles } from '@/context/appearance';
 import { getInitials } from '@/utils/user';
 
 // A round badge with the person's initials, e.g. "JW".
 // Shows "?" when we don't know their name yet.
 export function Avatar({ name, size = 48 }: { name: string; size?: number }) {
+  const styles = useThemedStyles(createStyles);
+
   const initials = getInitials(name);
 
   return (
@@ -18,7 +21,7 @@ export function Avatar({ name, size = 48 }: { name: string; size?: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   circle: {
     backgroundColor: AppColors.primary,
     alignItems: 'center',

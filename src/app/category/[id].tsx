@@ -4,12 +4,15 @@ import { StyleSheet, Text } from 'react-native';
 import { AppScreen } from '@/components/app-screen';
 import { ProductGrid } from '@/components/shop/product-card';
 import { EmptyState, ErrorState, LoadingState } from '@/components/shop/states';
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useThemedStyles } from '@/context/appearance';
 import { getCategory, getProducts } from '@/data/shop-api';
 import { useQuery } from '@/hooks/use-query';
 
 // All products in one category, e.g. /category/shoes
 export default function CategoryScreen() {
+  const styles = useThemedStyles(createStyles);
+
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const category = useQuery(() => getCategory(id), [id]);
@@ -49,7 +52,7 @@ export default function CategoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   count: {
     fontSize: 14,
     color: AppColors.textMuted,

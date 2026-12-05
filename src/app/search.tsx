@@ -6,7 +6,8 @@ import { AppScreen, goBackOrHome } from '@/components/app-screen';
 import { Icon } from '@/components/icon';
 import { ProductGrid } from '@/components/shop/product-card';
 import { EmptyState, ErrorState, LoadingState } from '@/components/shop/states';
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useAppearance, useThemedStyles } from '@/context/appearance';
 import { getProducts } from '@/data/shop-api';
 import { useQuery } from '@/hooks/use-query';
 
@@ -16,6 +17,9 @@ const POPULAR_SEARCHES = ['earbuds', 'sneakers', 'kettle', 'dress', 'power bank'
 // The search text is kept in the address (/search?q=kettle) so it survives
 // going to a product and back, and can be shared as a link on the web.
 export default function SearchScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors: AppColors } = useAppearance();
+
   const params = useLocalSearchParams<{ q?: string }>();
   const [text, setText] = useState(params.q ?? '');
   const query = useDebounced(text.trim(), 300);
@@ -115,7 +119,7 @@ function useDebounced<T>(value: T, delay: number) {
   return debounced;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -140,7 +144,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     borderWidth: 2,
     borderColor: AppColors.primary,
-    backgroundColor: AppColors.white,
+    backgroundColor: AppColors.surface,
   },
   input: {
     flex: 1,
@@ -166,7 +170,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 18,
-    backgroundColor: AppColors.white,
+    backgroundColor: AppColors.surface,
     borderWidth: 1,
     borderColor: AppColors.border,
   },

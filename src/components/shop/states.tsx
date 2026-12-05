@@ -1,20 +1,26 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useAppearance, useThemedStyles } from '@/context/appearance';
 
 // What a screen shows while data loads, when loading fails, or when there's
 // nothing to show. Every list in the shop uses these, so they behave the same.
 
 export function LoadingState({ label = 'Loading' }: { label?: string }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors: AppColors } = useAppearance();
+
   return (
     <View style={styles.box} accessibilityLabel={label} accessibilityRole="progressbar">
-      <ActivityIndicator color={AppColors.primary} size="large" />
+      <ActivityIndicator color={AppColors.link} size="large" />
     </View>
   );
 }
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.box}>
       <Text style={styles.title}>Something went wrong</Text>
@@ -39,6 +45,9 @@ export function EmptyState({
   actionLabel?: string;
   onAction?: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors: AppColors } = useAppearance();
+
   return (
     <View style={styles.box}>
       <View style={styles.iconCircle}>
@@ -58,7 +67,7 @@ export function EmptyState({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   box: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -93,7 +102,7 @@ const styles = StyleSheet.create({
   actionText: {
     fontSize: 15,
     fontWeight: '600',
-    color: AppColors.primary,
+    color: AppColors.link,
   },
   button: {
     marginTop: 16,

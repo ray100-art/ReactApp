@@ -1,20 +1,31 @@
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppScreen } from '@/components/app-screen';
 import { ProductImage } from '@/components/shop/product-image';
 import { QuantityStepper } from '@/components/shop/quantity-stepper';
 import { EmptyState } from '@/components/shop/states';
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { BACKORDER_DELIVERY_NOTE, backorderNote } from '@/constants/orders';
+import { useThemedStyles } from '@/context/appearance';
 import { useAuth } from '@/context/auth';
 import { useCart, type CartItem } from '@/context/cart';
 import { FREE_DELIVERY_FROM, getDeliveryFee } from '@/data/checkout';
 import { formatPrice } from '@/utils/format';
 
 export default function CartScreen() {
-  const { items, itemCount, subtotal, allItemsShipFree, setQuantity, removeItem, restoreItem } =
-    useCart();
+  const styles = useThemedStyles(createStyles);
+
+  const {
+    items, itemCount, subtotal, allItemsShipFree, hasBackorder, notice, dismissNotice, refresh,
+    setQuantity, removeItem, restoreItem,
+  } = useCart();
+
+  // The cart may have been saved days ago: check prices and stock each time it opens
+  useFocusEffect(useCallback(() => {
+    refresh();
+  }, [refresh]));
   const { isSignedIn } = useAuth();
 
   // The last thing removed, so it can be put back with "Undo"
@@ -64,12 +75,22 @@ export default function CartScreen() {
     </View>
   );
 
+  const noticeBar = !!notice && (
+    <View style={styles.notice} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      <Text style={styles.noticeText}>{notice}</Text>
+      <Pressable onPress={dismissNotice} hitSlop={8} accessibilityRole="button" accessibilityLabel="Dismiss cart update">
+        <Text style={styles.noticeDismiss}>OK</Text>
+      </Pressable>
+    </View>
+  );
+
   if (items.length === 0) {
     return (
       <AppScreen inTabs>
         <Text style={styles.title} accessibilityRole="header">
           Your cart
         </Text>
+        {noticeBar}
         {undoBar}
         <EmptyState
           icon="cart"
@@ -109,6 +130,7 @@ export default function CartScreen() {
         <Text style={styles.subtitle}>{itemCount} {itemCount === 1 ? 'item' : 'items'} ready to review</Text>
       </View>
 
+      {noticeBar}
       {undoBar}
 
       <View style={styles.delivery}>
@@ -152,6 +174,7 @@ export default function CartScreen() {
               )}
               <Text style={styles.itemPrice}>{formatPrice(item.price * item.quantity)}</Text>
               <Text style={styles.unitPrice}>{formatPrice(item.price)} each</Text>
+              <BackorderLine item={item} style={styles.backorder} />
             </View>
             </View>
               <View style={styles.itemActions}>
@@ -189,6 +212,7 @@ export default function CartScreen() {
           <Text style={styles.summaryTitle}>{formatPrice(estimatedTotal)}</Text>
         </View>
         <Text style={styles.footerHint}>You can choose your delivery option at checkout.</Text>
+        {hasBackorder && <Text style={styles.backorder}>{BACKORDER_DELIVERY_NOTE}</Text>}
       </View>
       <Pressable onPress={() => router.navigate('/')} accessibilityRole="button"
         style={styles.continueShopping}>
@@ -198,20 +222,30 @@ export default function CartScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function BackorderLine({ item, style }: { item: CartItem; style: object }) {
+  const note = backorderNote(item.stock, item.allowBackorder, item.quantity);
+  return note ? <Text style={style}>{note}</Text> : null;
+}
+
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   heading: { gap: 6, paddingTop: 8 },
   title: { fontSize: 30, fontWeight: '600', color: AppColors.text, letterSpacing: -0.8 },
   subtitle: { fontSize: 15, color: AppColors.textMuted, lineHeight: 22 },
-  undoBar: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: AppColors.text, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14 },
+  undoBar: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: AppColors.primaryPressed, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14 },
   undoText: { flex: 1, fontSize: 14, color: AppColors.white },
-  undoLink: { fontSize: 14, fontWeight: '600', color: '#6EE7B7' },
+  // White on the dark green bar is 5.5:1; the underline marks it as an action
+  undoLink: { fontSize: 14, fontWeight: '700', color: AppColors.white, textDecorationLine: 'underline' },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: AppColors.warningBg, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  noticeText: { flex: 1, fontSize: 14, lineHeight: 20, color: AppColors.warningText },
+  noticeDismiss: { fontSize: 14, fontWeight: '700', color: AppColors.warningText, textDecorationLine: 'underline' },
+  backorder: { fontSize: 13, lineHeight: 19, fontWeight: '600', color: AppColors.warningText },
   delivery: { backgroundColor: AppColors.primarySoft, borderRadius: 14, padding: 18, gap: 7 },
-  deliveryTitle: { fontSize: 15, fontWeight: '600', color: AppColors.primaryPressed },
-  deliveryText: { fontSize: 13, lineHeight: 20, color: AppColors.primaryPressed },
-  progressTrack: { height: 4, borderRadius: 2, backgroundColor: '#D1E9DF', overflow: 'hidden', marginTop: 8 },
+  deliveryTitle: { fontSize: 15, fontWeight: '600', color: AppColors.link },
+  deliveryText: { fontSize: 13, lineHeight: 20, color: AppColors.link },
+  progressTrack: { height: 4, borderRadius: 2, backgroundColor: AppColors.border, overflow: 'hidden', marginTop: 8 },
   progressFill: { height: '100%', backgroundColor: AppColors.primary, borderRadius: 2 },
   list: { gap: 12 },
-  item: { backgroundColor: AppColors.white, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: AppColors.border, gap: 16 },
+  item: { backgroundColor: AppColors.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: AppColors.border, gap: 16 },
   productRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
   thumb: { width: 88, height: 104, borderRadius: 10 },
   itemBody: { flex: 1, gap: 5 },
@@ -223,15 +257,15 @@ const styles = StyleSheet.create({
   removeButton: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center', borderRadius: 8 },
   removePressed: { backgroundColor: AppColors.inputBg },
   remove: { fontSize: 13, color: AppColors.textMuted, textDecorationLine: 'underline' },
-  summary: { padding: 20, borderRadius: 16, backgroundColor: AppColors.white, borderWidth: 1, borderColor: AppColors.border, gap: 16 },
+  summary: { padding: 20, borderRadius: 16, backgroundColor: AppColors.surface, borderWidth: 1, borderColor: AppColors.border, gap: 16 },
   summaryTitle: { fontSize: 16, fontWeight: '600', color: AppColors.text },
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
   summaryLabel: { fontSize: 14, color: AppColors.textMuted },
   summaryValue: { fontSize: 14, fontWeight: '500', color: AppColors.text, fontVariant: ['tabular-nums'] },
-  freeLabel: { color: AppColors.primaryPressed },
+  freeLabel: { color: AppColors.link },
   summaryTotal: { paddingTop: 16, borderTopWidth: 1, borderTopColor: AppColors.border },
   continueShopping: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
-  continueText: { fontSize: 14, fontWeight: '500', color: AppColors.primaryPressed },
+  continueText: { fontSize: 14, fontWeight: '500', color: AppColors.link },
   footer: { gap: 14 },
   totalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
   totalCopy: { gap: 3 },

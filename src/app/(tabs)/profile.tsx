@@ -1,290 +1,189 @@
 import { router, type Href } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppScreen } from '@/components/app-screen';
 import { Avatar } from '@/components/avatar';
-import { Icon } from '@/components/icon';
-import { AppColors } from '@/constants/colors';
-import { orderStages } from '@/data/order-stages';
+import { Icon, type IconName } from '@/components/icon';
+import type { Palette } from '@/constants/colors';
+import { useAppearance, useThemedStyles } from '@/context/appearance';
 import { useAuth } from '@/context/auth';
+import { orderStages } from '@/data/order-stages';
 
-// The Account tab. Signed out: an invitation to sign in.
-// Signed in: who you are, your orders, and Sign out.
+const stageIcons: Record<string, IconName> = {
+  'to-pay': 'wallet', 'to-ship': 'package', 'to-receive': 'truck', received: 'check',
+};
+
 export default function AccountScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors, mode } = useAppearance();
   const { user, signOut } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
+  // A sign-out error belongs to the session it happened in: hide it once someone else (or no one) is signed in
+  const [failedSignOut, setFailedSignOut] = useState<{ userId: string; message: string } | null>(null);
+  const signOutError = failedSignOut && failedSignOut.userId === user?.id ? failedSignOut.message : '';
 
-  if (!user) {
-    return (
-      <AppScreen inTabs>
-        <Text style={styles.title} accessibilityRole="header">
-          Account
-        </Text>
-        <View style={styles.signedOut}>
-          <Icon name="person" size={56} color={AppColors.primary} />
-          <Text style={styles.signedOutTitle}>Welcome to Sokoni</Text>
-          <Text style={styles.signedOutBody}>
-            Sign in to check out, follow your orders and save your details.
-          </Text>
-          <Pressable
-            onPress={() => router.push('/login')}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.primary, pressed && styles.primaryPressed]}>
-            <Text style={styles.primaryText}>Sign in</Text>
-          </Pressable>
-          <Pressable onPress={() => router.push('/signup')} hitSlop={8} accessibilityRole="link">
-            <Text style={styles.link}>Create an account</Text>
-          </Pressable>
-        </View>
-      </AppScreen>
-    );
+  async function handleSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setFailedSignOut(null);
+    const userId = user?.id;
+    try {
+      const result = await signOut();
+      if (result.error && userId) setFailedSignOut({ userId, message: result.error });
+    } finally {
+      setSigningOut(false);
+    }
   }
-
-  const openEdit = () => router.push('/edit-profile');
+  const appearanceLabel = mode === 'system' ? 'Device settings' : mode === 'dark' ? 'Dark mode' : 'Light mode';
 
   return (
     <AppScreen inTabs>
-      <Text style={styles.title} accessibilityRole="header">
-        Account
-      </Text>
+      <View style={styles.page}>
+        <View style={styles.heading}>
+          <View style={styles.copy}>
+            <Text style={styles.title} accessibilityRole="header">Account</Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Open settings" onPress={() => router.push('/settings')}
+            style={({ pressed }) => [styles.settingsButton, pressed && styles.pressed]}>
+            <Icon name="settings" size={23} color={colors.text} />
+          </Pressable>
+        </View>
 
-      <Text style={styles.subtitle}>Your details and shopping activity, in one place.</Text>
-      {/* Who's signed in */}
-      <View style={styles.identity}>
-        <Avatar name={user.name} size={64} />
-        <View style={styles.identityText}>
-          <Text style={[styles.name, !user.name && styles.missing]} numberOfLines={1}>
-            {user.name || 'Your Sokoni account'}
-          </Text>
-          {!!user.email && (
-            <Text style={styles.email} numberOfLines={1}>
-              {user.email}
-            </Text>
+        <View style={styles.hero}>
+          <View style={styles.identity}>
+            <View style={styles.avatarRing}>
+              {user ? <Avatar name={user.name} size={60} /> : <Icon name="person" size={42} color={colors.link} />}
+            </View>
+            <View style={styles.copy}>
+              <Text style={styles.name} accessibilityRole="header">{user ? user.name || 'Your Sokoni account' : 'Welcome to Sokoni'}</Text>
+              {!!user?.email && <Text style={styles.email}>{user.email}</Text>}
+            </View>
+          </View>
+          {user ? (
+            <Pressable onPress={() => router.push('/edit-profile')} accessibilityRole="button"
+              style={({ pressed }) => [styles.heroFooter, pressed && styles.pressed]}>
+              <Text style={styles.heroLink}>Edit profile</Text>
+              <Icon name="chevron" size={19} color={colors.link} />
+            </Pressable>
+          ) : (
+            <View style={styles.guestContent}>
+              <Text style={styles.guestDescription}>Sign in to track orders, save items and manage your deliveries.</Text>
+              <Pressable onPress={() => router.push('/login')} accessibilityRole="button"
+                style={({ pressed }) => [styles.signIn, pressed && styles.pressed]}>
+                <Text style={styles.signInText}>Sign in</Text><Icon name="chevron" size={20} color={colors.white} />
+              </Pressable>
+              <Pressable onPress={() => router.push('/signup')} accessibilityRole="link" style={styles.createAccount}>
+                <Text style={styles.heroLink}>Create an account</Text>
+              </Pressable>
+            </View>
           )}
         </View>
-        <Pressable
-          onPress={openEdit}
-          accessibilityRole="button"
-          accessibilityLabel="Edit profile"
-          style={({ pressed }) => [styles.editButton, pressed && styles.editButtonPressed]}>
-          <Text style={styles.editButtonText}>Edit</Text>
-        </Pressable>
-      </View>
 
-      <View style={styles.card}>
-        <View style={styles.sectionHeader}>
-          <Icon name="package" size={22} color={AppColors.primaryPressed} />
-          <Text style={styles.sectionTitle}>Shopping activity</Text>
-        </View>
-        <MenuRow label="My orders" detail="Track and view your purchases" href="/orders" />
-        <MenuRow label="Wishlist" detail="Your saved items, ready when you are" href="/wishlist" />
-        <MenuRow label="To review" detail="Rate your delivered purchases" href="/reviews" />
-        <MenuRow label="Returns and refunds" detail="View your requests and their status" href="/returns" />
-        <View style={styles.orderShortcuts}>
-          {orderStages.filter(stage => stage.id !== 'all' && stage.id !== 'cancelled').map(stage => (
-            <Pressable key={stage.id} accessibilityRole="button" style={styles.orderShortcut}
-              onPress={() => router.push({ pathname: '/orders', params: { status: stage.id } })}>
-              <Text style={styles.orderShortcutText}>{stage.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
+        {user && <>
+          <View style={styles.card}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle} accessibilityRole="header">My orders</Text>
+              <Pressable onPress={() => router.push('/orders')} accessibilityRole="button" style={styles.viewAll}>
+                <Text style={styles.link}>View all</Text><Icon name="chevron" size={17} color={colors.link} />
+              </Pressable>
+            </View>
+            <View style={styles.orderGrid}>
+              {orderStages.filter(stage => stage.id !== 'all' && stage.id !== 'cancelled').map(stage => (
+                <Pressable key={stage.id} accessibilityRole="button" accessibilityLabel={`View orders: ${stage.label}`}
+                  onPress={() => router.push({ pathname: '/orders', params: { status: stage.id } })}
+                  style={({ pressed }) => [styles.orderItem, pressed && styles.pressed]}>
+                  <View style={styles.orderIcon}><Icon name={stageIcons[stage.id]} size={25} color={colors.link} /></View>
+                  <Text style={styles.orderLabel}>{stage.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
 
-      <View style={styles.card}>
-        <View style={styles.sectionHeader}>
-          <Icon name="person" size={22} color={AppColors.primaryPressed} />
-          <Text style={styles.sectionTitle}>Your information</Text>
-        </View>
-        <MenuRow label="Saved addresses" detail="Delivery locations and your default address" href="/addresses" />
-        <View style={styles.rowDivider} />
-        <MenuRow label="Personal details" detail="Name, email and phone number" href="/edit-profile" />
-        <View style={styles.contactDetails}>
-          <Text style={styles.contactLabel}>Contact number</Text>
-          <Text style={styles.contactValue}>{user.phone || 'Not added yet'}</Text>
-        </View>
-      </View>
+          <View style={styles.group}>
+            <Text style={styles.groupLabel} accessibilityRole="header">Shopping</Text>
+            <View style={styles.card}>
+              <MenuRow icon="heart" label="Wishlist" href="/wishlist" />
+              <View style={styles.divider} />
+              <MenuRow icon="star" label="Reviews" href="/reviews" />
+              <View style={styles.divider} />
+              <MenuRow icon="returns" label="Returns & refunds" href="/returns" />
+            </View>
+          </View>
 
-      <Pressable
-        onPress={signOut}
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.signOut, pressed && styles.signOutPressed]}>
-        <Text style={styles.signOutText}>Sign out</Text>
-      </Pressable>
+          <View style={styles.group}>
+            <Text style={styles.groupLabel} accessibilityRole="header">Account details</Text>
+            <View style={styles.card}>
+              <MenuRow icon="person" label="Personal details" detail={user.phone || 'Add your contact details'} href="/edit-profile" />
+              <View style={styles.divider} />
+              <MenuRow icon="pin" label="Saved addresses" href="/addresses" />
+            </View>
+          </View>
+        </>}
+
+        <View style={styles.group}>
+          <Text style={styles.groupLabel} accessibilityRole="header">Preferences</Text>
+          <View style={styles.card}>
+            <MenuRow icon="settings" label="Appearance" detail={appearanceLabel} href="/settings" />
+          </View>
+        </View>
+
+        {!!signOutError && <Text accessibilityRole="alert" style={styles.signOutText}>{signOutError}</Text>}
+        {user && <Pressable onPress={handleSignOut} disabled={signingOut} accessibilityState={{ disabled: signingOut, busy: signingOut }} accessibilityRole="button"
+          style={({ pressed }) => [styles.signOut, pressed && styles.pressed]}>
+          <Icon name="logout" size={19} color={colors.error} /><Text style={styles.signOutText}>{signingOut ? 'Signing out…' : 'Sign out'}</Text>
+        </Pressable>}
+      </View>
     </AppScreen>
   );
 }
 
-// "My orders    2  ›"
-function MenuRow({ label, detail, href }: { label: string; detail?: string; href: Href }) {
-  return (
-    <Pressable
-      onPress={() => router.push(href)}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
-      <View style={styles.menuCopy}>
-        <Text style={styles.rowLabel}>{label}</Text>
-        {detail && <Text style={styles.rowDetail}>{detail}</Text>}
-      </View>
-      <View style={styles.rowRight}>
-        <Text style={styles.chevron}>›</Text>
-      </View>
-    </Pressable>
-  );
+function MenuRow({ icon, label, detail, href }: { icon: IconName; label: string; detail?: string; href: Href }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useAppearance();
+  return <Pressable onPress={() => router.push(href)} accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+    <View style={styles.rowIcon}><Icon name={icon} size={21} color={colors.link} /></View>
+    <View style={styles.copy}><Text style={styles.rowLabel}>{label}</Text>{detail && <Text style={styles.detail}>{detail}</Text>}</View>
+    <Icon name="chevron" size={20} color={colors.textMuted} />
+  </Pressable>;
 }
 
-const styles = StyleSheet.create({
-  orderShortcuts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 16 },
-  orderShortcut: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: AppColors.primarySoft, borderRadius: 8 },
-  orderShortcutText: { fontSize: 13, fontWeight: '500', color: AppColors.primaryPressed },
-  subtitle: { fontSize: 14, lineHeight: 21, color: AppColors.textMuted, marginTop: -12 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 18, paddingBottom: 4 },
-  sectionTitle: { fontSize: 15, fontWeight: '600', color: AppColors.text },
-  menuCopy: { flex: 1, gap: 5, paddingVertical: 18 },
-  contactDetails: { marginHorizontal: 18, paddingVertical: 16, borderTopWidth: 1, borderTopColor: AppColors.border, gap: 6 },
-  contactLabel: { fontSize: 12, color: AppColors.textMuted },
-  contactValue: { fontSize: 15, color: AppColors.text },
-  title: {
-    fontSize: 28,
-    fontWeight: '600',
-    color: AppColors.text,
-    letterSpacing: -0.5,
-  },
-
-  signedOut: {
-    backgroundColor: AppColors.white,
-    borderRadius: 16,
-    padding: 24,
-    alignItems: 'center',
-    gap: 8,
-  },
-  signedOutTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: AppColors.text,
-  },
-  signedOutBody: {
-    fontSize: 15,
-    lineHeight: 21,
-    color: AppColors.textMuted,
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  primary: {
-    alignSelf: 'stretch',
-    height: 50,
-    borderRadius: 12,
-    backgroundColor: AppColors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryPressed: {
-    backgroundColor: AppColors.primaryPressed,
-  },
-  primaryText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: AppColors.white,
-  },
-  link: {
-    marginTop: 8,
-    fontSize: 15,
-    fontWeight: '600',
-    color: AppColors.primary,
-  },
-
-  identity: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    backgroundColor: AppColors.white,
-    borderRadius: 16,
-    padding: 16,
-  },
-  identityText: {
-    flex: 1,
-    gap: 2,
-  },
-  name: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: AppColors.text,
-  },
-  missing: {
-    color: AppColors.textMuted,
-  },
-  email: {
-    fontSize: 14,
-    color: AppColors.textMuted,
-  },
-  editButton: {
-    minHeight: 44,
-    paddingHorizontal: 16,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  editButtonPressed: {
-    backgroundColor: AppColors.inputBg,
-  },
-  editButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: AppColors.text,
-  },
-
-  card: {
-    backgroundColor: AppColors.white,
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  row: {
-    minHeight: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-  },
-  rowPressed: {
-    backgroundColor: AppColors.inputBg,
-  },
-  rowLabel: {
-    fontSize: 16,
-    color: AppColors.text,
-  },
-  rowRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  rowDetail: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: AppColors.textMuted,
-  },
-  chevron: {
-    fontSize: 22,
-    color: AppColors.placeholder,
-  },
-  rowDivider: {
-    height: 1,
-    marginLeft: 16,
-    backgroundColor: AppColors.border,
-  },
-
-  signOut: {
-    height: 52,
-    borderRadius: 12,
-    backgroundColor: AppColors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  signOutPressed: {
-    backgroundColor: AppColors.dealSoft,
-  },
-  signOutText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: AppColors.error,
-  },
+const createStyles = (colors: Palette) => StyleSheet.create({
+  page: { width: '100%', maxWidth: 680, alignSelf: 'center', gap: 24 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingTop: 8 },
+  copy: { flex: 1, minWidth: 0, gap: 6 },
+  title: { color: colors.text, fontSize: 30, lineHeight: 38, fontWeight: '700' },
+  settingsButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+  hero: { backgroundColor: colors.surface, borderRadius: 12, overflow: 'hidden' },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 20 },
+  avatarRing: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  name: { color: colors.text, fontSize: 22, lineHeight: 29, fontWeight: '600' },
+  email: { color: colors.textMuted, fontSize: 14, lineHeight: 21, flexShrink: 1 },
+  heroFooter: { minHeight: 52, paddingHorizontal: 20, paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  heroLink: { color: colors.link, fontSize: 16, lineHeight: 24, fontWeight: '600', flexShrink: 1 },
+  guestContent: { paddingHorizontal: 20, paddingBottom: 20, gap: 16 },
+  guestDescription: { color: colors.textMuted, fontSize: 16, lineHeight: 24 },
+  signIn: { minHeight: 52, padding: 14, borderRadius: 8, backgroundColor: colors.primaryPressed, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  signInText: { color: colors.white, fontSize: 16, lineHeight: 24, fontWeight: '600' },
+  createAccount: { minHeight: 48, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
+  card: { backgroundColor: colors.surface, borderRadius: 12, overflow: 'hidden' },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', paddingHorizontal: 20, paddingTop: 8, gap: 8 },
+  sectionTitle: { color: colors.text, fontSize: 20, lineHeight: 28, fontWeight: '600' },
+  viewAll: { minHeight: 48, minWidth: 48, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  link: { color: colors.link, fontSize: 16, lineHeight: 24, fontWeight: '500' },
+  orderGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 8, paddingTop: 8, paddingBottom: 20, rowGap: 16 },
+  orderItem: { flexGrow: 1, flexBasis: '25%', minWidth: 76, minHeight: 72, alignItems: 'center', paddingHorizontal: 4, paddingVertical: 8, gap: 10 },
+  orderIcon: { height: 32, justifyContent: 'center' },
+  orderLabel: { color: colors.text, fontSize: 14, lineHeight: 21, textAlign: 'center' },
+  detail: { color: colors.textMuted, fontSize: 14, lineHeight: 21 },
+  group: { gap: 12 },
+  groupLabel: { color: colors.text, fontSize: 20, lineHeight: 28, fontWeight: '600', marginLeft: 4 },
+  row: { minHeight: 64, paddingHorizontal: 20, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', gap: 16 },
+  rowIcon: { width: 24, alignItems: 'center', justifyContent: 'center' },
+  rowLabel: { color: colors.text, fontSize: 16, lineHeight: 24, fontWeight: '500' },
+  rowPressed: { backgroundColor: colors.inputBg },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 60, marginRight: 20 },
+  signOut: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, alignSelf: 'stretch', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12, backgroundColor: colors.surface },
+  signOutText: { color: colors.error, fontSize: 16, lineHeight: 24, fontWeight: '500' },
+  pressed: { opacity: 0.75 },
 });

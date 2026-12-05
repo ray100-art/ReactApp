@@ -7,9 +7,10 @@ import { Icon } from '@/components/icon';
 import { OrderStatusBadge } from '@/components/shop/order-status';
 import { ProductImage } from '@/components/shop/product-image';
 import { EmptyState, ErrorState, LoadingState } from '@/components/shop/states';
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useAppearance, useThemedStyles } from '@/context/appearance';
 import { deliveryOptions, paymentMethods } from '@/data/checkout';
-import { getOrder } from '@/data/orders-api';
+import { BACKORDER_NOTE, backorderedUnits, getOrder } from '@/data/orders-api';
 import { useFocusedQuery } from '@/hooks/use-focused-query';
 import { useAuth } from '@/context/auth';
 import { OrderProgress } from '@/components/shop/order-progress';
@@ -18,6 +19,9 @@ import { formatDate, formatPrice } from '@/utils/format';
 // One order, e.g. /order/SK-10001. Straight after checkout it's opened
 // with ?placed=1, which adds the "Thank you" banner at the top.
 export default function OrderScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors: AppColors } = useAppearance();
+
   const { id, placed } = useLocalSearchParams<{ id: string; placed?: string }>();
   const { user } = useAuth();
   const userId = user?.id;
@@ -53,6 +57,7 @@ export default function OrderScreen() {
 
   const delivery = deliveryOptions.find((d) => d.id === order.delivery);
   const payment = paymentMethods.find((p) => p.id === order.payment);
+  const waitingUnits = backorderedUnits(order);
 
   return (
     <AppScreen title={`Order ${order.id}`}>
@@ -61,8 +66,10 @@ export default function OrderScreen() {
           <Icon name="check" size={48} color={AppColors.success} />
           <Text style={styles.thanksTitle}>Thank you, your order is in!</Text>
           <Text style={styles.thanksBody}>
-            We&apos;ll call {order.address.phone} when it&apos;s on the way. Expected delivery:{' '}
-            {delivery?.days}.
+            We&apos;ll call {order.address.phone} when it&apos;s on the way.{' '}
+            {waitingUnits > 0
+              ? 'Some items are on backorder, so delivery takes longer than usual.'
+              : `Expected delivery: ${delivery?.days}.`}
           </Text>
           <Pressable
             onPress={goToShopHome}
@@ -80,6 +87,18 @@ export default function OrderScreen() {
         </View>
       </View>
 
+      {waitingUnits > 0 && (
+        <View style={styles.backorder} accessibilityRole="summary">
+          <Icon name="package" size={22} color={AppColors.warningText} />
+          <View style={styles.itemBody}>
+            <Text style={styles.backorderTitle}>
+              {waitingUnits} {waitingUnits === 1 ? 'item' : 'items'} on backorder
+            </Text>
+            <Text style={styles.backorderBody}>{BACKORDER_NOTE}</Text>
+          </View>
+        </View>
+      )}
+
       <OrderProgress status={order.status} />
       {order.status === 'Delivered' && <Pressable accessibilityRole="button" style={styles.card} onPress={() => router.push('/reviews')}>
         <Text style={styles.sectionTitle}>Review your purchases</Text>
@@ -91,7 +110,7 @@ export default function OrderScreen() {
         <Text style={styles.muted}>Tell us about an issue with this delivery.</Text>
       </Pressable>}
       <Pressable accessibilityRole="button" onPress={retry} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-end' }}>
-        <Text style={{ color: AppColors.primaryPressed, fontWeight: '600' }}>Refresh status</Text>
+        <Text style={{ color: AppColors.link, fontWeight: '600' }}>Refresh status</Text>
       </Pressable>
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Items</Text>
@@ -112,6 +131,11 @@ export default function OrderScreen() {
               <Text style={styles.muted}>
                 {item.quantity} × {formatPrice(item.price)}
               </Text>
+              {waitingUnits > 0 && item.backordered > 0 && (
+                <Text style={styles.itemBackorder}>
+                  {item.backordered === item.quantity ? 'On backorder' : `${item.backordered} of ${item.quantity} on backorder`}
+                </Text>
+              )}
             </View>
           </View>
         ))}
@@ -151,7 +175,7 @@ export default function OrderScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   thanks: {
     backgroundColor: AppColors.primarySoft,
     borderRadius: 16,
@@ -189,7 +213,7 @@ const styles = StyleSheet.create({
     color: AppColors.white,
   },
   card: {
-    backgroundColor: AppColors.white,
+    backgroundColor: AppColors.surface,
     borderRadius: 16,
     padding: 16,
     gap: 8,
@@ -239,5 +263,27 @@ const styles = StyleSheet.create({
   itemTitle: {
     fontSize: 14,
     color: AppColors.text,
+  },
+  itemBackorder: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: AppColors.warningText,
+  },
+  backorder: {
+    flexDirection: 'row',
+    gap: 12,
+    backgroundColor: AppColors.warningBg,
+    borderRadius: 16,
+    padding: 16,
+  },
+  backorderTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: AppColors.warningText,
+  },
+  backorderBody: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: AppColors.warningText,
   },
 });

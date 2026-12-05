@@ -16,5 +16,30 @@ const memoryStorage = {
   },
 };
 
-export const authStorage =
-  typeof window !== 'undefined' && window.localStorage ? window.localStorage : memoryStorage;
+// Look storage up on each call, and fall back to memory when the browser has
+// no localStorage or blocks it (e.g. storage disabled, sandboxed iframe): even
+// reading `window.localStorage` can throw then. The person stays signed in
+// until the page closes, instead of the app getting stuck at start-up.
+function getStorage() {
+  if (typeof window === 'undefined') return memoryStorage;
+  try {
+    return window.localStorage ?? memoryStorage;
+  } catch {
+    return memoryStorage;
+  }
+}
+
+// Run one storage call; if the browser refuses it, use memory instead
+function withStorage<T>(action: (storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>) => T): T {
+  try {
+    return action(getStorage());
+  } catch {
+    return action(memoryStorage);
+  }
+}
+
+export const authStorage = {
+  getItem: (key: string) => withStorage((storage) => storage.getItem(key)),
+  setItem: (key: string, value: string) => withStorage((storage) => storage.setItem(key, value)),
+  removeItem: (key: string) => withStorage((storage) => storage.removeItem(key)),
+};

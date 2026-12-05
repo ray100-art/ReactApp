@@ -15,12 +15,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { FormError } from '@/components/auth/auth-screen';
 import { PrimaryButton } from '@/components/auth/buttons';
 import { TextField } from '@/components/auth/text-field';
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useAppearance, useThemedStyles } from '@/context/appearance';
 import { useAuth } from '@/context/auth';
 
 // Opened from the Account tab. Slides up over the tabs; Save or the close
 // button takes you back. The name is saved to the profiles table in Supabase.
 export default function EditProfileScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { isDark } = useAppearance();
+
   const { user, updateProfile } = useAuth();
 
   // Start with what we already know, so they only change what they need to
@@ -63,7 +67,7 @@ export default function EditProfileScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar style="dark" />
+      <StatusBar style={isDark ? "light" : "dark"} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -138,11 +142,11 @@ export default function EditProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   intro: { fontSize: 15, lineHeight: 22, color: AppColors.textMuted, marginBottom: 24 },
   safe: {
     flex: 1,
-    backgroundColor: AppColors.white,
+    backgroundColor: AppColors.surface,
   },
   flex: {
     flex: 1,

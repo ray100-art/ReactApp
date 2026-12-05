@@ -7,8 +7,10 @@ import { Price } from '@/components/shop/price';
 import { ProductImage } from '@/components/shop/product-image';
 import { QuantityStepper } from '@/components/shop/quantity-stepper';
 import { EmptyState, ErrorState, LoadingState } from '@/components/shop/states';
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useThemedStyles } from '@/context/appearance';
 import { useCart } from '@/context/cart';
+import { backorderNote, maxOrderQuantity } from '@/constants/orders';
 import { FREE_DELIVERY_FROM } from '@/data/checkout';
 import { getProduct, type Product } from '@/data/shop-api';
 import { useFocusedQuery } from '@/hooks/use-focused-query';
@@ -53,6 +55,8 @@ export default function ProductScreen() {
 }
 
 function ProductDetails({ product }: { product: Product }) {
+  const styles = useThemedStyles(createStyles);
+
   const { addItem } = useCart();
 
   const [choices, setChoices] = useState<Record<string, string>>({});
@@ -62,7 +66,8 @@ function ProductDetails({ product }: { product: Product }) {
 
   const options = product.options ?? [];
   const missing = options.filter((option) => !choices[option.name]);
-  const outOfStock = product.stock === 0;
+  const maxQuantity = maxOrderQuantity(product);
+  const soldOut = maxQuantity === 0;
 
   // Hide the "Added to cart" note after a few seconds
   useEffect(() => {
@@ -116,29 +121,29 @@ function ProductDetails({ product }: { product: Product }) {
       <View style={styles.buttons}>
         <Pressable
           onPress={handleAddToCart}
-          disabled={outOfStock}
+          disabled={soldOut}
           accessibilityRole="button"
-          accessibilityState={{ disabled: outOfStock }}
+          accessibilityState={{ disabled: soldOut }}
           style={({ pressed }) => [
             styles.button,
             styles.buttonSecondary,
             pressed && styles.buttonSecondaryPressed,
-            outOfStock && styles.buttonDisabled,
+            soldOut && styles.buttonDisabled,
           ]}>
           <Text style={styles.buttonSecondaryText}>Add to cart</Text>
         </Pressable>
         <Pressable
           onPress={handleBuyNow}
-          disabled={outOfStock}
+          disabled={soldOut}
           accessibilityRole="button"
-          accessibilityState={{ disabled: outOfStock }}
+          accessibilityState={{ disabled: soldOut }}
           style={({ pressed }) => [
             styles.button,
             styles.buttonPrimary,
             pressed && styles.buttonPrimaryPressed,
-            outOfStock && styles.buttonDisabled,
+            soldOut && styles.buttonDisabled,
           ]}>
-          <Text style={styles.buttonPrimaryText}>{outOfStock ? 'Sold out' : 'Buy now'}</Text>
+          <Text style={styles.buttonPrimaryText}>{soldOut ? 'Sold out' : 'Buy now'}</Text>
         </Pressable>
       </View>
     </View>
@@ -161,7 +166,6 @@ function ProductDetails({ product }: { product: Product }) {
 
       {/* Colour, size and so on */}
       <WishlistButton productId={product.id} />
-      {(options.length > 0 || !outOfStock) && (
         <View style={styles.card}>
           {options.map((option) => {
             const isMissing = showMissing && !choices[option.name];
@@ -201,19 +205,14 @@ function ProductDetails({ product }: { product: Product }) {
             );
           })}
 
-          {!outOfStock && (
             <View style={styles.optionGroup}>
               <Text style={styles.optionLabel}>Quantity</Text>
               <View style={styles.quantityRow}>
-                <QuantityStepper value={quantity} onChange={setQuantity} max={product.stock} />
-                <Text style={styles.stock}>
-                  {product.stock <= 10 ? `Only ${product.stock} left` : `${product.stock} available`}
-                </Text>
+                {!soldOut && <QuantityStepper value={quantity} onChange={setQuantity} max={maxQuantity} />}
+                <Text style={styles.stock}>{stockLabel(product, maxQuantity, quantity)}</Text>
               </View>
             </View>
-          )}
         </View>
-      )}
 
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Delivery</Text>
@@ -234,7 +233,14 @@ function ProductDetails({ product }: { product: Product }) {
   );
 }
 
-const styles = StyleSheet.create({
+// Tells shoppers before they buy when part of what they picked must wait for stock
+function stockLabel(product: Product, maxQuantity: number, quantity: number) {
+  if (maxQuantity === 0) return 'Sold out';
+  if (product.allowBackorder) return backorderNote(product.stock, true, quantity) ?? 'In stock';
+  return product.stock <= 10 ? `Only ${product.stock} left` : `${product.stock} available`;
+}
+
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   image: {
     width: '100%',
     aspectRatio: 1.3,
@@ -242,7 +248,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   card: {
-    backgroundColor: AppColors.white,
+    backgroundColor: AppColors.surface,
     borderRadius: 16,
     padding: 16,
     gap: 8,
@@ -292,7 +298,7 @@ const styles = StyleSheet.create({
     borderColor: AppColors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: AppColors.white,
+    backgroundColor: AppColors.surface,
   },
   chipSelected: {
     borderColor: AppColors.primary,
@@ -308,7 +314,7 @@ const styles = StyleSheet.create({
   },
   chipTextSelected: {
     fontWeight: '600',
-    color: AppColors.primaryPressed,
+    color: AppColors.link,
   },
   quantityRow: {
     flexDirection: 'row',
@@ -351,7 +357,7 @@ const styles = StyleSheet.create({
   addedLink: {
     fontSize: 14,
     fontWeight: '700',
-    color: AppColors.primaryPressed,
+    color: AppColors.link,
   },
   missingText: {
     fontSize: 14,
@@ -372,7 +378,7 @@ const styles = StyleSheet.create({
   buttonSecondary: {
     borderWidth: 2,
     borderColor: AppColors.primary,
-    backgroundColor: AppColors.white,
+    backgroundColor: AppColors.surface,
   },
   buttonSecondaryPressed: {
     backgroundColor: AppColors.primarySoft,
@@ -380,7 +386,7 @@ const styles = StyleSheet.create({
   buttonSecondaryText: {
     fontSize: 16,
     fontWeight: '700',
-    color: AppColors.primary,
+    color: AppColors.link,
   },
   buttonPrimary: {
     backgroundColor: AppColors.primary,

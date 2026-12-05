@@ -52,9 +52,11 @@ insert into public.products (id, category_id, title, description, price, origina
   ('sp1', 'sports', 'Size 5 football', 'Match-quality stitched football for grass and turf.', 1100, null, 4.6, 670, 3800, 120, '[]'::jsonb, false, false, 'sp1.jpg'),
   ('sp2', 'sports', 'Non-slip yoga mat, 6 mm', 'Cushioned and grippy, with a carry strap.', 1350, 1800, 4.5, 455, 2200, 70, '[{"name":"Colour","values":["Purple","Blue","Black"]}]'::jsonb, true, false, 'sp2.jpg'),
   ('sp3', 'sports', 'Adjustable dumbbells, pair, 10 kg', 'Add or remove plates to change the weight. Includes a storage case.', 3200, 4200, 4.4, 233, 900, 20, '[]'::jsonb, true, false, 'sp3.jpg')
+-- Re-running updates the listing details but never stock or sold: on a live
+-- shop those are real counts (stock below zero = units owed on backorder).
 on conflict (id) do update set
   category_id = excluded.category_id, title = excluded.title, description = excluded.description,
   price = excluded.price, original_price = excluded.original_price, rating = excluded.rating,
-  review_count = excluded.review_count, sold = excluded.sold, stock = excluded.stock,
+  review_count = excluded.review_count,
   options = excluded.options, free_shipping = excluded.free_shipping,
   is_flash_deal = excluded.is_flash_deal, image_path = excluded.image_path, updated_at = now();

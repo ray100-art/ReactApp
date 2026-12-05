@@ -1,3 +1,5 @@
+import type { Palette } from '@/constants/colors';
+import { useThemedStyles } from '@/context/appearance';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View, type TextInputInstance } from 'react-native';
@@ -16,6 +18,8 @@ import { signInWithGoogle } from '@/lib/google-auth';
 import { isValidEmail } from '@/utils/validation';
 
 export default function LoginScreen() {
+  const styles = useThemedStyles(createStyles);
+
   const { signIn } = useAuth();
   const { continueAfterSignIn, returnTo } = useReturnAfterSignIn();
 
@@ -150,11 +154,11 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   container: { width: '100%', maxWidth: 400, alignSelf: 'center' },
   logo: { alignSelf: 'flex-start', marginBottom: 40 },
-  title: { fontSize: 28, lineHeight: 36, fontWeight: '600', letterSpacing: -0.5, color: '#18221D' },
-  subtitle: { fontSize: 15, lineHeight: 23, color: '#66716B', marginTop: 8, marginBottom: 28 },
+  title: { fontSize: 28, lineHeight: 36, fontWeight: '600', letterSpacing: -0.5, color: AppColors.text },
+  subtitle: { fontSize: 15, lineHeight: 23, color: AppColors.textMuted, marginTop: 8, marginBottom: 28 },
   form: { gap: 20 },
   action: { marginTop: 24 },
 });

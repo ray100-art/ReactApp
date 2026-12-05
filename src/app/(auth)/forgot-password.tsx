@@ -5,11 +5,14 @@ import { StyleSheet, Text, View } from 'react-native';
 import { AuthHeader, AuthScreen, FormError, goBackToLogin } from '@/components/auth/auth-screen';
 import { PrimaryButton, TextLink } from '@/components/auth/buttons';
 import { TextField } from '@/components/auth/text-field';
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useThemedStyles } from '@/context/appearance';
 import { useAuth } from '@/context/auth';
 import { isValidEmail } from '@/utils/validation';
 
 export default function ForgotPasswordScreen() {
+  const styles = useThemedStyles(createStyles);
+
   // Login passes along the email it already has, e.g. /forgot-password?email=jane@mail.com
   const params = useLocalSearchParams<{ email?: string }>();
   const { sendPasswordReset } = useAuth();
@@ -104,7 +107,7 @@ export default function ForgotPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   action: {
     marginTop: 24,
   },

@@ -4,7 +4,8 @@ import { AppScreen } from '@/components/app-screen';
 import { PrimaryButton } from '@/components/auth/buttons';
 import { ProductImage } from '@/components/shop/product-image';
 import { EmptyState, ErrorState, LoadingState } from '@/components/shop/states';
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useAppearance, useThemedStyles } from '@/context/appearance';
 import { useAuth } from '@/context/auth';
 import { getMyOrders, type OrderItem } from '@/data/orders-api';
 import { getMyReviews, submitReview, validateReview } from '@/data/reviews-api';
@@ -12,6 +13,9 @@ import { useFocusedQuery } from '@/hooks/use-focused-query';
 import { formatDate } from '@/utils/format';
 
 export default function ReviewsScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors: AppColors } = useAppearance();
+
   const { user } = useAuth();
   const userId = user?.id;
   const { data, isLoading, error, retry } = useFocusedQuery(useCallback(async () => {
@@ -90,9 +94,9 @@ export default function ReviewsScreen() {
     </>}
   </AppScreen>;
 }
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   intro: { fontSize: 15, lineHeight: 22, color: AppColors.textMuted },
-  card: { padding: 20, gap: 14, backgroundColor: AppColors.white, borderRadius: 16 },
+  card: { padding: 20, gap: 14, backgroundColor: AppColors.surface, borderRadius: 16 },
   title: { fontSize: 16, fontWeight: '600', color: AppColors.text },
   body: { fontSize: 14, lineHeight: 21, color: AppColors.label },
   caption: { fontSize: 12, lineHeight: 18, color: AppColors.textMuted },
@@ -100,7 +104,7 @@ const styles = StyleSheet.create({
   rating: { width: 44, height: 44, borderRadius: 10, borderWidth: 1, borderColor: AppColors.border, alignItems: 'center', justifyContent: 'center' },
   selected: { backgroundColor: AppColors.primarySoft, borderColor: AppColors.primary },
   tab: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: AppColors.border },
-  link: { fontSize: 14, fontWeight: '500', color: AppColors.primaryPressed },
+  link: { fontSize: 14, fontWeight: '500', color: AppColors.link },
   error: { fontSize: 14, color: AppColors.error },
   input: { minHeight: 120, textAlignVertical: 'top', borderWidth: 1, borderColor: AppColors.border, borderRadius: 10, padding: 14, fontSize: 16, color: AppColors.text },
   action: { minHeight: 44, justifyContent: 'center' },

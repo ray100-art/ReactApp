@@ -12,7 +12,9 @@ import {
 import { AppScreen, goToShopHome } from '@/components/app-screen';
 import { TextField } from '@/components/auth/text-field';
 import { EmptyState } from '@/components/shop/states';
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { BACKORDER_DELIVERY_NOTE, backorderNote } from '@/constants/orders';
+import { useAppearance, useThemedStyles } from '@/context/appearance';
 import { useAuth } from '@/context/auth';
 import { useCart } from '@/context/cart';
 import {
@@ -30,8 +32,11 @@ import { isValidKenyanPhone } from '@/utils/validation';
 type AddressErrors = Partial<Record<keyof DeliveryAddress, string>>;
 
 export default function CheckoutScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors: AppColors } = useAppearance();
+
   const { user } = useAuth();
-  const { items, itemCount, subtotal, allItemsShipFree, clear } = useCart();
+  const { items, itemCount, subtotal, allItemsShipFree, hasBackorder, notice, refresh, clear } = useCart();
 
   const [address, setAddress] = useState<DeliveryAddress>({
     fullName: user?.name ?? '',
@@ -52,6 +57,12 @@ export default function CheckoutScreen() {
   const [selectedAddressId, setSelectedAddressId] = useState<string>();
   const addressTouched = useRef(false);
   const userId = user?.id;
+
+  // Prices or stock may have changed since the item went in the cart
+  useFocusEffect(useCallback(() => {
+    refresh();
+  }, [refresh]));
+
   useFocusEffect(useCallback(() => {
     let active = true;
     setSavedAddresses([]);
@@ -109,7 +120,7 @@ export default function CheckoutScreen() {
       return;
     }
 
-    // The database checks prices and stock and saves the order. No money is
+    // The database checks prices and availability and saves the order. No money is
     // taken yet: in the payments step, M-Pesa will send a prompt to this phone.
     setIsPlacing(true);
     const result = await placeOrder({
@@ -126,6 +137,7 @@ export default function CheckoutScreen() {
     setIsPlacing(false);
     if (result.error || !result.orderId) {
       setOrderError(result.error ?? 'Something went wrong. Please try again.');
+      refresh(); // e.g. an item sold out meanwhile: the cart then shows what changed
       return;
     }
     clear();
@@ -179,15 +191,15 @@ export default function CheckoutScreen() {
   return (
     <AppScreen title="Checkout" footer={footer}>
       <Section title="Delivery address">
-        {addressesLoading && <ActivityIndicator color={AppColors.primary} accessibilityLabel="Loading saved addresses" />}
+        {addressesLoading && <ActivityIndicator color={AppColors.link} accessibilityLabel="Loading saved addresses" />}
         {!!addressLoadError && <>
           <Text style={styles.orderError} accessibilityRole="alert">{addressLoadError}</Text>
           <Pressable onPress={() => setAddressAttempt(value => value + 1)} accessibilityRole="button" style={styles.addressAction}><Text style={styles.addressLink}>Try again</Text></Pressable>
         </>}
         {savedAddresses.map(saved => <RadioCard key={saved.id}
           selected={selectedAddressId === saved.id} onPress={() => { if (!isPlacing) chooseAddress(saved); }}
-          title={saved.label + (saved.isDefault ? ' ? Default' : '')}
-          detail={[saved.fullName, saved.phone, saved.details, saved.town].join(' ? ')} />)}
+          title={saved.label + (saved.isDefault ? ' · Default' : '')}
+          detail={[saved.fullName, saved.phone, saved.details, saved.town].join(' · ')} />)}
         <Pressable disabled={isPlacing} accessibilityRole="button" style={styles.addressAction} onPress={() => router.push('/addresses')}>
           <Text style={styles.addressLink}>Manage saved addresses</Text>
         </Pressable>
@@ -276,16 +288,30 @@ export default function CheckoutScreen() {
       </Section>
 
       <Section title="Order summary">
+        {!!notice && (
+          <Text style={styles.backorderNote} accessibilityRole="alert">{notice}</Text>
+        )}
+        {items.map((item) => {
+          const note = backorderNote(item.stock, item.allowBackorder, item.quantity);
+          return note ? (
+            <Text key={item.key} style={styles.backorderNote}>
+              {item.title}: {note.charAt(0).toLowerCase() + note.slice(1)}
+            </Text>
+          ) : null;
+        })}
         <SummaryRow label={`Items (${itemCount})`} value={formatPrice(subtotal)} />
         <SummaryRow label="Delivery" value={deliveryFee === 0 ? 'Free' : formatPrice(deliveryFee)} />
         <View style={styles.divider} />
         <SummaryRow label="Total" value={formatPrice(total)} bold />
+        {hasBackorder && <Text style={styles.radioDetail}>{BACKORDER_DELIVERY_NOTE}</Text>}
       </Section>
     </AppScreen>
   );
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle} accessibilityRole="header">
@@ -310,6 +336,8 @@ function RadioCard({
   detail: string;
   trailing?: string;
 }) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <Pressable
       onPress={onPress}
@@ -329,6 +357,8 @@ function RadioCard({
 }
 
 function SummaryRow({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.summaryRow}>
       <Text style={[styles.summaryLabel, bold && styles.summaryBold]}>{label}</Text>
@@ -337,11 +367,11 @@ function SummaryRow({ label, value, bold }: { label: string; value: string; bold
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   addressAction: { minHeight: 44, justifyContent: 'center' },
-  addressLink: { fontSize: 14, fontWeight: '600', color: AppColors.primaryPressed },
+  addressLink: { fontSize: 14, fontWeight: '600', color: AppColors.link },
   section: {
-    backgroundColor: AppColors.white,
+    backgroundColor: AppColors.surface,
     borderRadius: 16,
     padding: 16,
     gap: 14,
@@ -404,16 +434,22 @@ const styles = StyleSheet.create({
   },
 
   notice: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: AppColors.warningBg,
     borderRadius: 10,
     padding: 12,
   },
   noticeText: {
     fontSize: 13,
     lineHeight: 19,
-    color: '#92400E',
+    color: AppColors.warningText,
   },
 
+  backorderNote: {
+    fontSize: 13,
+    lineHeight: 19,
+    fontWeight: '600',
+    color: AppColors.warningText,
+  },
   summaryRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

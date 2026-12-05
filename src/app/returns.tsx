@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AppScreen } from '@/components/app-screen';
 import { PrimaryButton } from '@/components/auth/buttons';
 import { EmptyState, ErrorState, LoadingState } from '@/components/shop/states';
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useAppearance, useThemedStyles } from '@/context/appearance';
 import { useAuth } from '@/context/auth';
 import { getOrder } from '@/data/orders-api';
 import { getReturns, requestReturn, returnReasons, returnStatuses, validateReturn } from '@/data/returns-api';
@@ -12,6 +13,9 @@ import { useFocusedQuery } from '@/hooks/use-focused-query';
 import { formatDate } from '@/utils/format';
 
 export default function ReturnsScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors: AppColors } = useAppearance();
+
   const { order: orderNumber } = useLocalSearchParams<{ order?: string }>();
   const { user } = useAuth();
   const userId = user?.id;
@@ -76,13 +80,13 @@ export default function ReturnsScreen() {
     {!orderNumber && <Pressable accessibilityRole="button" style={styles.linkButton} onPress={retry}><Text style={styles.status}>Refresh requests</Text></Pressable>}
   </AppScreen>;
 }
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   intro: { fontSize: 15, lineHeight: 22, color: AppColors.textMuted },
-  card: { padding: 20, gap: 14, borderRadius: 16, backgroundColor: AppColors.white },
+  card: { padding: 20, gap: 14, borderRadius: 16, backgroundColor: AppColors.surface },
   title: { fontSize: 16, fontWeight: '600', color: AppColors.text },
   body: { fontSize: 14, lineHeight: 21, color: AppColors.label },
   caption: { fontSize: 12, lineHeight: 18, color: AppColors.textMuted },
-  status: { fontSize: 14, fontWeight: '600', color: AppColors.primaryPressed },
+  status: { fontSize: 14, fontWeight: '600', color: AppColors.link },
   option: { minHeight: 48, padding: 14, borderWidth: 1, borderColor: AppColors.border, borderRadius: 10 },
   selected: { borderColor: AppColors.primary, backgroundColor: AppColors.primarySoft },
   input: { minHeight: 120, textAlignVertical: 'top', borderWidth: 1, borderColor: AppColors.border, borderRadius: 10, padding: 14, fontSize: 16, color: AppColors.text },

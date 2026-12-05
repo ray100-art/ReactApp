@@ -4,6 +4,14 @@ import type { ColorValue } from 'react-native';
 // The app's icons, by name. Each uses Apple's SF Symbols on iPhone and
 // Google's Material Symbols on Android and the web, so they look native everywhere.
 const icons = {
+  heart: { ios: 'heart', android: 'favorite_border', web: 'favorite_border' },
+  star: { ios: 'star', android: 'star_outline', web: 'star_outline' },
+  settings: { ios: 'gearshape', android: 'settings', web: 'settings' },
+  pin: { ios: 'mappin.and.ellipse', android: 'location_on', web: 'location_on' },
+  wallet: { ios: 'creditcard', android: 'credit_card', web: 'credit_card' },
+  returns: { ios: 'arrow.uturn.backward', android: 'undo', web: 'undo' },
+  chevron: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
+  logout: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout', web: 'logout' },
   search: { ios: 'magnifyingglass', android: 'search', web: 'search' },
   bolt: { ios: 'bolt.fill', android: 'bolt', web: 'bolt' },
   cart: { ios: 'cart', android: 'shopping_cart', web: 'shopping_cart' },

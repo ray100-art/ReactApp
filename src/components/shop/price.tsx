@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useThemedStyles } from '@/context/appearance';
 import { discountPercent, formatPrice } from '@/utils/format';
 
 // "KSh 899  KSh 1,500  -40%": the price, the crossed-out old price and the saving.
@@ -13,6 +14,8 @@ export function Price({
   originalPrice?: number;
   size?: 'medium' | 'large';
 }) {
+  const styles = useThemedStyles(createStyles);
+
   const percent = discountPercent(price, originalPrice);
   const large = size === 'large';
 
@@ -37,7 +40,7 @@ export function Price({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',

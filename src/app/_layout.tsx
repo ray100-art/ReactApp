@@ -1,4 +1,5 @@
-import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { AppearanceProvider, useAppearance } from '@/context/appearance';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
@@ -9,16 +10,23 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   return (
-    <AuthProvider>
-      <CartProvider>
-          {/* The shop is designed in light colours for now (dark mode comes later) */}
-          <ThemeProvider value={DefaultTheme}>
+    <AppearanceProvider>
+      <AuthProvider>
+        <CartProvider>
+          <NavigationAppearance>
             <AnimatedSplashOverlay />
             <RootNavigator />
-          </ThemeProvider>
-      </CartProvider>
-    </AuthProvider>
+          </NavigationAppearance>
+        </CartProvider>
+      </AuthProvider>
+    </AppearanceProvider>
   );
+}
+
+function NavigationAppearance({ children }: { children: React.ReactNode }) {
+  const { isDark, colors } = useAppearance();
+  const base = isDark ? DarkTheme : DefaultTheme;
+  return <ThemeProvider value={{ ...base, colors: { ...base.colors, background: colors.pageBg, card: colors.surface, text: colors.text, border: colors.border, primary: colors.link } }}>{children}</ThemeProvider>;
 }
 
 // Decides which screens the user is allowed to see
@@ -31,6 +39,7 @@ function RootNavigator() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="product/[id]" />
       <Stack.Screen name="category/[id]" />
+      <Stack.Screen name="settings" />
       <Stack.Screen name="search" options={{ animation: 'fade' }} />
 
       {/* Login / sign up only while signed out. Signing in closes them and

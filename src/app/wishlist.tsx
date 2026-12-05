@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppScreen, goToShopHome } from '@/components/app-screen';
 import { ProductImage } from '@/components/shop/product-image';
 import { EmptyState, ErrorState, LoadingState } from '@/components/shop/states';
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useThemedStyles } from '@/context/appearance';
 import { useAuth } from '@/context/auth';
 import { photoFromPath } from '@/data/shop-api';
 import { getWishlist, setWishlisted } from '@/data/wishlist-api';
@@ -16,6 +17,8 @@ export default function WishlistScreen() {
   return user ? <Wishlist key={user.id} userId={user.id} /> : <AppScreen title="Wishlist"><LoadingState label="Loading account" /></AppScreen>;
 }
 function Wishlist({ userId }: { userId: string }) {
+  const styles = useThemedStyles(createStyles);
+
   const { data, isLoading, error, retry } = useFocusedQuery(useCallback(() => getWishlist(userId), [userId]));
   const [removing, setRemoving] = useState<string>();
   const [message, setMessage] = useState('');
@@ -39,7 +42,7 @@ function Wishlist({ userId }: { userId: string }) {
             <ProductImage source={product ? photoFromPath(product.image_path) : undefined} style={styles.image} />
             <View style={styles.details}>
               <Text style={styles.title}>{product?.title ?? 'Item no longer available'}</Text>
-              {product && <><Text style={styles.price}>{formatPrice(product.price)}</Text><Text style={styles.intro}>{product.stock > 0 ? 'In stock' : 'Currently sold out'}</Text></>}
+              {product && <><Text style={styles.price}>{formatPrice(product.price)}</Text><Text style={styles.intro}>{product.stock > 0 ? 'In stock' : product.allow_backorder ? 'Available on backorder' : 'Sold out'}</Text></>}
               <View style={styles.actions}>
                 {product && <Pressable accessibilityRole="button" style={styles.action} onPress={() => router.push({ pathname: '/product/[id]', params: { id: item.product_id } })}><Text style={styles.link}>View item</Text></Pressable>}
                 <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${product?.title ?? 'unavailable item'} from wishlist`} disabled={!!removing} style={styles.action} onPress={() => remove(item.product_id)}><Text style={styles.intro}>{removing === item.product_id ? 'Removing…' : 'Remove'}</Text></Pressable>
@@ -50,16 +53,16 @@ function Wishlist({ userId }: { userId: string }) {
       </>}
   </AppScreen>;
 }
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   intro: { fontSize: 14, lineHeight: 21, color: AppColors.textMuted },
   count: { fontSize: 13, fontWeight: '600', color: AppColors.textMuted },
-  card: { flexDirection: 'row', gap: 14, backgroundColor: AppColors.white, borderRadius: 16, padding: 14 },
+  card: { flexDirection: 'row', gap: 14, backgroundColor: AppColors.surface, borderRadius: 16, padding: 14 },
   image: { width: 96, height: 112, borderRadius: 10 },
   details: { flex: 1, gap: 6 },
   title: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: AppColors.text },
   price: { fontSize: 16, fontWeight: '600', color: AppColors.text },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
   action: { minHeight: 44, justifyContent: 'center' },
-  link: { fontSize: 14, fontWeight: '600', color: AppColors.primaryPressed },
+  link: { fontSize: 14, fontWeight: '600', color: AppColors.link },
   error: { color: AppColors.error },
 });

@@ -2,14 +2,15 @@ import { supabase } from '@/lib/supabase';
 
 export type WishlistItem = {
   product_id: string;
-  products: { id: string; title: string; price: number; stock: number; image_path: string | null } | null;
+  // allow_backorder exists once 10_allow_backorders.sql has run, hence products(*)
+  products: { id: string; title: string; price: number; stock: number; image_path: string | null; allow_backorder?: boolean } | null;
 };
 
 export async function getWishlist(userId: string): Promise<WishlistItem[]> {
   const rows: WishlistItem[] = [];
   for (let offset = 0; ; offset += 100) {
     const { data, error } = await supabase.from('wishlist')
-      .select('product_id, products(id,title,price,stock,image_path)').eq('user_id', userId)
+      .select('product_id, products(*)').eq('user_id', userId)
       .order('created_at', { ascending: false }).order('product_id').range(offset, offset + 99);
     if (error) throw new Error('Could not load your wishlist.');
     rows.push(...data as unknown as WishlistItem[]);

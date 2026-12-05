@@ -9,13 +9,17 @@ import { Price } from '@/components/shop/price';
 import { ProductGrid } from '@/components/shop/product-card';
 import { ProductImage } from '@/components/shop/product-image';
 import { ErrorState, LoadingState } from '@/components/shop/states';
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useAppearance, useThemedStyles } from '@/context/appearance';
 import { useAuth } from '@/context/auth';
 import { getCategories, getProducts } from '@/data/shop-api';
 import { useQuery } from '@/hooks/use-query';
 import { getFirstName } from '@/utils/user';
 
 export default function HomeScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors: AppColors } = useAppearance();
+
   const { user } = useAuth();
   const firstName = getFirstName(user?.name ?? '');
 
@@ -121,6 +125,8 @@ export default function HomeScreen() {
 
 // "Ends in 05:12:48", ticking every second until midnight
 function Countdown() {
+  const styles = useThemedStyles(createStyles);
+
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -148,7 +154,7 @@ function Countdown() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   top: {
     gap: 12,
   },
@@ -170,7 +176,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     borderWidth: 2,
     borderColor: AppColors.primary,
-    backgroundColor: AppColors.white,
+    backgroundColor: AppColors.surface,
   },
   searchPlaceholder: {
     flex: 1,
@@ -202,7 +208,7 @@ const styles = StyleSheet.create({
   },
 
   dealsCard: {
-    backgroundColor: AppColors.white,
+    backgroundColor: AppColors.surface,
     borderRadius: 16,
     padding: 14,
     gap: 12,
@@ -234,7 +240,7 @@ const styles = StyleSheet.create({
   countdownTime: {
     fontSize: 13,
     fontWeight: '700',
-    color: AppColors.white,
+    color: AppColors.onDeal,
     backgroundColor: AppColors.deal,
     borderRadius: 6,
     paddingHorizontal: 6,

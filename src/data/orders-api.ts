@@ -2,7 +2,7 @@
 //
 // The app only sends WHAT was ordered (product ids, quantities, choices) and
 // WHERE to deliver. The database's place_order function looks up the real
-// prices, checks stock, works out delivery and totals, and saves the order.
+// prices, allows backorders, works out delivery and totals, and saves the order.
 // The security rules let each account read only its own orders.
 
 import type { CartItem } from '@/context/cart';
@@ -26,6 +26,7 @@ export type OrderItem = {
   title: string;
   price: number; // the price paid
   quantity: number;
+  backordered: number; // how many of `quantity` were out of stock when ordered
   options: Record<string, string>;
   image?: Photo;
 };
@@ -51,6 +52,7 @@ type OrderItemRow = {
   title: string;
   price: number;
   quantity: number;
+  backordered?: number; // missing until supabase/10_allow_backorders.sql has run
   options: Record<string, string> | null;
   image_path: string | null;
 };
@@ -81,7 +83,9 @@ const STATUS_LABELS: Record<string, OrderStatus> = {
 
 const ORDER_COLUMNS =
   'order_number, created_at, status, delivery_option, payment_method, recipient_name, phone, town, address_details, subtotal, delivery_fee, total, ' +
-  'order_items (id, product_id, title, price, quantity, options, image_path)';
+  // (*) so the backordered column is read once 10_allow_backorders.sql has run,
+  // without breaking order screens on a database that doesn't have it yet
+  'order_items (*)';
 
 function toOrder(row: OrderRow): Order {
   return {
@@ -96,6 +100,7 @@ function toOrder(row: OrderRow): Order {
         title: item.title,
         price: item.price,
         quantity: item.quantity,
+        backordered: item.backordered ?? 0,
         options: item.options ?? {},
         image: photoFromPath(item.image_path),
       })),
@@ -112,6 +117,15 @@ function toOrder(row: OrderRow): Order {
     total: row.total,
   };
 }
+
+// Units in this order still waiting for stock. Only counted until the order
+// ships: once it has shipped (or was cancelled) nothing is waiting any more.
+export function backorderedUnits(order: Order): number {
+  if (order.status !== 'Awaiting payment' && order.status !== 'Processing') return 0;
+  return order.items.reduce((sum, item) => sum + item.backordered, 0);
+}
+
+export const BACKORDER_NOTE = "Some items are on backorder. We'll send your order as soon as they're restocked.";
 
 function errorMessage(error: { message: string }) {
   const message = error.message.toLowerCase();

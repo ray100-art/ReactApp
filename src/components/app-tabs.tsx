@@ -1,19 +1,21 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
-import { AppColors } from '@/constants/colors';
+import { useAppearance } from '@/context/appearance';
 import { useCart } from '@/context/cart';
 
 // The phone tab bar: Home, Categories, Cart (with item count) and Account.
 // The web version is in app-tabs.web.tsx.
 export default function AppTabs() {
+  const { colors: AppColors } = useAppearance();
+
   const { itemCount } = useCart();
 
   return (
     <NativeTabs
-      backgroundColor={AppColors.white}
+      backgroundColor={AppColors.surface}
       indicatorColor={AppColors.primarySoft}
-      iconColor={{ selected: AppColors.primary }}
-      labelStyle={{ selected: { color: AppColors.primary } }}>
+      iconColor={{ default: AppColors.textMuted, selected: AppColors.link }}
+      labelStyle={{ default: { color: AppColors.textMuted }, selected: { color: AppColors.link } }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />

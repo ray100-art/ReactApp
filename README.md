@@ -54,3 +54,15 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+
+## Backorders
+
+Products can be ordered beyond their stock, up to 99 units per cart line, when `allow_backorder` is on. Zero-stock products then show "Available on backorder". The sample listings (`collection-*`, `burst-*`) have it off, so they show "Sold out" until a seller confirms the item, price and stock.
+
+For an existing Supabase database, run `supabase/10_allow_backorders.sql` in the SQL Editor, then reload the app. For a fresh setup, run it after the earlier numbered SQL files. If you run `03` or `05` again afterwards, set `allow_backorder = false` on their rows again. Until the migration runs, the app and checkout keep the old stock limits.
+
+Stock can go below zero: -3 means 3 units are owed to customers, and `order_items.backordered` records how many units of each line are waiting. Restock by adding to stock (`stock = stock + 10`), not by overwriting it, so owed units are counted.
+
+Run `supabase/11_restock_cancelled_orders.sql` after `10`. When you change an order's status to `cancelled`, its units go back into stock and its `sold` count drops. Changing it back takes them again. Deleting an order that hasn't shipped also returns its units. Re-running `02_seed.sql` updates the listings but leaves stock and sold counts alone.
+
+Shoppers see backorders on the product page (for example, "2 in stock, 3 on backorder"), in My orders and on the order page, until the order ships.

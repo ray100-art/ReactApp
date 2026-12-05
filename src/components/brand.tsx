@@ -1,13 +1,16 @@
 import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useThemedStyles } from '@/context/appearance';
 
 const mark = require('@/assets/images/sokoni-mark.png');
 
 // The Sokoni logo: the green bag tile, optionally with the name beside it.
 // The tile is drawn by scripts/make-logo.py (run it again to change the design).
 export function SokoniLogo({ size = 32, withName = true }: { size?: number; withName?: boolean }) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View
       style={styles.row}
@@ -24,7 +27,7 @@ export function SokoniLogo({ size = 32, withName = true }: { size?: number; with
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -32,6 +35,6 @@ const styles = StyleSheet.create({
   },
   name: {
     fontWeight: '800',
-    color: AppColors.primaryPressed,
+    color: AppColors.link,
   },
 });

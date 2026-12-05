@@ -12,7 +12,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useAppearance, useThemedStyles } from '@/context/appearance';
 import { BottomTabInset, MaxContentWidth } from '@/constants/theme';
 
 type AppScreenProps = {
@@ -27,12 +28,15 @@ type AppScreenProps = {
 // The frame every shop screen sits in: safe areas, scrolling, keyboard
 // handling, an optional back-arrow header and an optional pinned footer.
 export function AppScreen({ children, inTabs = false, title, footer }: AppScreenProps) {
+  const styles = useThemedStyles(createStyles);
+  const { isDark } = useAppearance();
+
   // On the web the tab bar floats across the top of the page
   const webTopSpace = Platform.OS === 'web' && inTabs ? 80 : 0;
 
   return (
     <SafeAreaView style={styles.safe} edges={footer || !inTabs ? undefined : ['top', 'left', 'right']}>
-      <StatusBar style="dark" />
+      <StatusBar style={isDark ? "light" : "dark"} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -77,6 +81,8 @@ export function goToShopHome() {
 }
 
 function BackHeader({ title }: { title: string }) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.header}>
       <Pressable
@@ -96,7 +102,7 @@ function BackHeader({ title }: { title: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: AppColors.pageBg,
@@ -120,7 +126,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    backgroundColor: AppColors.white,
+    backgroundColor: AppColors.surface,
     borderBottomWidth: 1,
     borderBottomColor: AppColors.border,
   },
@@ -149,7 +155,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: AppColors.white,
+    backgroundColor: AppColors.surface,
     borderTopWidth: 1,
     borderTopColor: AppColors.border,
   },

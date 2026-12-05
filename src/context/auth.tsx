@@ -20,7 +20,7 @@ type AuthContextValue = {
   isLoading: boolean; // true while we check for a saved sign-in at start-up
   signUp: (name: string, email: string, password: string) => Promise<AuthResult & { needsEmailConfirmation?: boolean }>;
   signIn: (email: string, password: string) => Promise<AuthResult>;
-  signOut: () => Promise<void>;
+  signOut: () => Promise<AuthResult>;
   updateName: (name: string) => Promise<AuthResult>;
   updateProfile: (name: string, phone: string) => Promise<AuthResult>;
   sendPasswordReset: (email: string) => Promise<AuthResult>;
@@ -75,12 +75,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // 1. Is someone already signed in on this device?
-    supabase.auth.getSession().then(({ data }) => {
-      const restored = userFromSession(data.session);
-      setUser(restored);
-      setIsLoading(false);
-      if (restored) loadProfileName(restored.id);
-    });
+    supabase.auth.getSession()
+      .then(({ data }) => {
+        const restored = userFromSession(data.session);
+        setUser(restored);
+        if (restored) loadProfileName(restored.id);
+      })
+      .catch(() => setUser(null)) // saved sign-in unreadable: start signed out
+      .finally(() => setIsLoading(false));
 
     // 2. Keep up with sign-ins, sign-outs and expired sessions from now on
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -118,9 +120,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return {};
   }
 
+  async function stillSignedIn() {
+    try {
+      const { data } = await supabase.auth.getSession();
+      return data.session !== null;
+    } catch {
+      return false; // the saved sign-in can't be read, so nothing keeps them signed in
+    }
+  }
+
   async function signOut() {
-    await supabase.auth.signOut();
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'local' });
+      // A local sign-out clears this device's session before it tells the server,
+      // so a failed server call (e.g. offline) still leaves the person signed out.
+      if (error && (await stillSignedIn())) return { error: friendlyError(error) };
+    } catch {
+      if (await stillSignedIn()) return { error: "Couldn't sign out. Check your connection and try again." };
+    }
     setUser(null);
+    return {};
   }
 
   async function updateName(name: string) {

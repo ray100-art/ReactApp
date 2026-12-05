@@ -37,7 +37,8 @@ export type Product = {
   options?: ProductOption[];
   freeShipping: boolean;
   isFlashDeal?: boolean;
-  stock: number;
+  stock: number; // below zero when units are owed on backorder
+  allowBackorder?: boolean; // may be ordered beyond stock (set by supabase/10_allow_backorders.sql)
 };
 
 export const categories: Category[] = [

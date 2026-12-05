@@ -12,7 +12,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useAppearance, useThemedStyles } from '@/context/appearance';
 
 import { TextLink } from './buttons';
 
@@ -46,6 +47,8 @@ export function useReturnAfterSignIn() {
 // A red message box for problems that aren't about one field,
 // e.g. "Wrong email or password" or "Couldn't connect"
 export function FormError({ message }: { message: string }) {
+  const styles = useThemedStyles(createStyles);
+
   if (!message) return null;
   return (
     <View style={styles.formError} accessibilityRole="alert" accessibilityLiveRegion="polite">
@@ -65,9 +68,12 @@ export function AuthScreen({
   showBack?: boolean;
   branded?: boolean;
 }) {
+  const styles = useThemedStyles(createStyles);
+  const { isDark } = useAppearance();
+
   return (
     <SafeAreaView style={[styles.safe, branded && styles.brandedSafe]}>
-      <StatusBar style="dark" />
+      <StatusBar style={isDark ? "light" : "dark"} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -95,6 +101,8 @@ export function AuthScreen({
 
 // Big title + grey subtitle at the top of each screen
 export function AuthHeader({ title, subtitle }: { title: string; subtitle: string }) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.header}>
       <Text style={styles.title} accessibilityRole="header">
@@ -115,6 +123,8 @@ export function AuthFooter({
   linkTitle: string;
   onPress: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.footer}>
       <Text style={styles.footerText}>{text} </Text>
@@ -123,9 +133,9 @@ export function AuthFooter({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   brandedSafe: {
-    backgroundColor: '#F5F7F2',
+    backgroundColor: AppColors.brandedBg,
   },
   brandedContent: {
     paddingHorizontal: 20,
@@ -133,7 +143,7 @@ const styles = StyleSheet.create({
   },
   safe: {
     flex: 1,
-    backgroundColor: AppColors.white,
+    backgroundColor: AppColors.surface,
   },
   flex: {
     flex: 1,
@@ -185,7 +195,7 @@ const styles = StyleSheet.create({
     marginTop: 32,
   },
   formError: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: AppColors.dealSoft,
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,

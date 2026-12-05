@@ -1,3 +1,4 @@
+import { useAppearance } from '@/context/appearance';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { OrderStatus } from '@/data/orders-api';
@@ -12,7 +13,15 @@ const looks: Record<OrderStatus, { bg: string; fg: string }> = {
 };
 
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
-  const look = looks[status];
+  const { isDark, colors } = useAppearance();
+  const darkLooks: Record<OrderStatus, { bg: string; fg: string }> = {
+    'Awaiting payment': { bg: colors.dealSoft, fg: colors.error },
+    Processing: { bg: colors.warningBg, fg: colors.warningText },
+    Shipped: { bg: '#192F4B', fg: '#BFDBFE' },
+    Delivered: { bg: colors.successBg, fg: colors.success },
+    Cancelled: { bg: colors.inputBg, fg: colors.textMuted },
+  };
+  const look = (isDark ? darkLooks : looks)[status];
   return (
     <View style={[styles.badge, { backgroundColor: look.bg }]}>
       <Text style={[styles.text, { color: look.fg }]}>{status}</Text>

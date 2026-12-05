@@ -1,6 +1,7 @@
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useAppearance, useThemedStyles } from '@/context/appearance';
 
 // The main action on a screen: "Sign in", "Create account", ...
 // While `loading` is true it shows a spinner and can't be pressed again
@@ -16,6 +17,9 @@ export function PrimaryButton({
   disabled?: boolean;
   loading?: boolean;
 }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors: AppColors } = useAppearance();
+
   const inactive = disabled || loading;
   return (
     <Pressable
@@ -47,6 +51,9 @@ export function GoogleButton({ label, onPress, loading = false, disabled = false
   loading?: boolean;
   disabled?: boolean;
 }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors: AppColors } = useAppearance();
+
   return (
     <Pressable
       onPress={onPress}
@@ -55,7 +62,7 @@ export function GoogleButton({ label, onPress, loading = false, disabled = false
       accessibilityLabel={label}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       style={({ pressed }) => [styles.google, pressed && styles.googlePressed]}>
-      {loading ? <ActivityIndicator color={AppColors.primaryPressed} /> : <Image
+      {loading ? <ActivityIndicator color={AppColors.link} /> : <Image
         source={require('@/assets/images/google-logo.png')}
         style={styles.googleIcon}
         resizeMode="contain"
@@ -67,6 +74,8 @@ export function GoogleButton({ label, onPress, loading = false, disabled = false
 
 // A small blue text button, e.g. "Forgot password?" or "Sign up"
 export function TextLink({ title, onPress }: { title: string; onPress: () => void }) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <Pressable onPress={onPress} hitSlop={8} accessibilityRole="link">
       <Text style={styles.link}>{title}</Text>
@@ -76,6 +85,8 @@ export function TextLink({ title, onPress }: { title: string; onPress: () => voi
 
 // The "──── or ────" line between the Google button and the form
 export function OrDivider() {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.divider}>
       <View style={styles.dividerLine} />
@@ -85,7 +96,7 @@ export function OrDivider() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   primary: {
     height: 52,
     borderRadius: 12,
@@ -132,7 +143,7 @@ const styles = StyleSheet.create({
   link: {
     fontSize: 14,
     fontWeight: '600',
-    color: AppColors.primary,
+    color: AppColors.link,
   },
 
   divider: {

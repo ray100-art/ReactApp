@@ -1,53 +1,73 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { AppScreen } from '@/components/app-screen';
 import { ProductImage } from '@/components/shop/product-image';
-import { ErrorState, LoadingState } from '@/components/shop/states';
-import { AppColors } from '@/constants/colors';
+import { EmptyState, ErrorState, LoadingState } from '@/components/shop/states';
+import type { Palette } from '@/constants/colors';
+import { useThemedStyles } from '@/context/appearance';
 import { getCategories } from '@/data/shop-api';
 import { useQuery } from '@/hooks/use-query';
 
-// Every category as a big tappable tile, three per row
+// Keep category names readable as the available width and text size change.
 export default function CategoriesScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { fontScale } = useWindowDimensions();
+  const [gridWidth, setGridWidth] = useState(0);
+  const columns = Math.max(1, Math.min(3, Math.floor((gridWidth + 16) / (150 * Math.max(1, fontScale) + 16))));
+  const cellWidth = `${100 / columns}%` as const;
+
   const { data, isLoading, error, retry } = useQuery(() => getCategories(), []);
 
   return (
     <AppScreen inTabs>
-      <Text style={styles.title} accessibilityRole="header">
-        Categories
-      </Text>
+      <View style={styles.heading}>
+        <Text style={styles.title} accessibilityRole="header">Categories</Text>
+        <Text style={styles.subtitle}>Browse by category</Text>
+      </View>
 
       {isLoading ? (
         <LoadingState label="Loading categories" />
       ) : error ? (
         <ErrorState message={error} onRetry={retry} />
+      ) : !data?.length ? (
+        <EmptyState icon="package" title="No categories available" body="Please check again shortly." actionLabel="Refresh" onAction={retry} />
       ) : (
+        <View onLayout={({ nativeEvent }) => setGridWidth(nativeEvent.layout.width)}>
         <View style={styles.grid}>
           {data?.map((category) => (
-            <View key={category.id} style={styles.cell}>
+            <View key={category.id} style={[styles.cell, { width: cellWidth }]}>
               <Pressable
                 onPress={() =>
                   router.push({ pathname: '/category/[id]', params: { id: category.id } })
                 }
                 accessibilityRole="button"
+                accessibilityLabel={category.name}
+                accessibilityHint="Browse products in this category"
                 style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}>
-                <ProductImage source={category.image} style={styles.icon} />
-                <Text style={styles.name} numberOfLines={2}>
+                <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <ProductImage source={category.image} style={styles.image} />
+                </View>
+                <Text style={styles.name}>
                   {category.name}
                 </Text>
               </Pressable>
             </View>
           ))}
         </View>
+        </View>
       )}
     </AppScreen>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
+  heading: { gap: 6, paddingTop: 8 },
+  subtitle: { fontSize: 16, lineHeight: 24, color: AppColors.textMuted },
   title: {
-    fontSize: 28,
+    fontSize: 30,
+    lineHeight: 38,
     fontWeight: '700',
     color: AppColors.text,
     letterSpacing: -0.5,
@@ -55,34 +75,32 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginHorizontal: -5,
+    marginHorizontal: -8,
+    rowGap: 20,
   },
   cell: {
-    width: '33.33%',
-    padding: 5,
+    paddingHorizontal: 8,
   },
   tile: {
-    backgroundColor: AppColors.white,
-    borderRadius: 14,
-    paddingVertical: 16,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-    gap: 8,
+    backgroundColor: AppColors.surface,
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 10,
+    overflow: 'hidden',
   },
   tilePressed: {
     opacity: 0.85,
   },
-  icon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+  image: {
+    width: '100%',
+    aspectRatio: 4 / 3,
   },
   name: {
-    fontSize: 13,
-    lineHeight: 17,
-    fontWeight: '500',
-    textAlign: 'center',
+    fontSize: 16,
+    lineHeight: 24,
+    fontWeight: '600',
     color: AppColors.text,
-    minHeight: 34,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
   },
 });

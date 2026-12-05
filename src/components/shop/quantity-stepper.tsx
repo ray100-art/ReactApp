@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useThemedStyles } from '@/context/appearance';
 
 // "−  2  +" control. The buttons switch off at the minimum and maximum.
 export function QuantityStepper({
@@ -16,6 +17,8 @@ export function QuantityStepper({
   max: number;
   label?: string;
 }) {
+  const styles = useThemedStyles(createStyles);
+
   const canDecrease = value > min;
   const canIncrease = value < max;
 
@@ -49,6 +52,8 @@ function StepButton({
   disabled: boolean;
   onPress: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <Pressable
       onPress={onPress}
@@ -63,7 +68,7 @@ function StepButton({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -71,7 +76,7 @@ const styles = StyleSheet.create({
     borderColor: AppColors.border,
     borderRadius: 8,
     alignSelf: 'flex-start',
-    backgroundColor: AppColors.white,
+    backgroundColor: AppColors.surface,
   },
   button: {
     width: 36,

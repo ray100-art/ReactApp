@@ -4,11 +4,15 @@ import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 're
 import { AppScreen } from '@/components/app-screen';
 import { PrimaryButton } from '@/components/auth/buttons';
 import { TextField } from '@/components/auth/text-field';
-import { AppColors } from '@/constants/colors';
+import type { Palette } from '@/constants/colors';
+import { useAppearance, useThemedStyles } from '@/context/appearance';
 import { useAuth } from '@/context/auth';
 import { deleteAddress, getAddresses, saveAddress, validateAddress, type AddressDraft, type AddressErrors, type SavedAddress } from '@/data/addresses-api';
 
 export default function AddressesScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { colors: AppColors } = useAppearance();
+
   const { user } = useAuth();
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [loading, setLoading] = useState(true);
@@ -84,7 +88,7 @@ export default function AddressesScreen() {
         <PrimaryButton title="Save address" onPress={submit} loading={busy} />
         <Pressable disabled={busy} onPress={() => { setDraft(null); setError(''); }} accessibilityRole="button" style={styles.action}><Text style={styles.link}>Cancel</Text></Pressable>
       </View> : <>
-        {loading ? <ActivityIndicator color={AppColors.primary} accessibilityLabel="Loading saved addresses" /> :
+        {loading ? <ActivityIndicator color={AppColors.link} accessibilityLabel="Loading saved addresses" /> :
           !error && addresses.length === 0 ? <View style={styles.card}>
             <Text style={styles.heading}>Where should we deliver?</Text>
             <Text style={styles.secondary}>Add your first address. You can save more than one and choose at checkout.</Text>
@@ -107,27 +111,27 @@ export default function AddressesScreen() {
             <Pressable disabled={busy} accessibilityRole="button" accessibilityLabel={'Remove ' + address.label} style={styles.action} onPress={() => setRemoving(address.id)}><Text style={styles.secondary}>Remove</Text></Pressable>
           </View>}
         </View>)}
-        {busy && <ActivityIndicator color={AppColors.primary} />}
+        {busy && <ActivityIndicator color={AppColors.link} />}
         <PrimaryButton title="Add a new address" onPress={() => edit()} disabled={loading || busy || !!error || addresses.length >= 20} />
         {addresses.length >= 20 && <Text style={styles.secondary}>You have 20 saved addresses. Remove one to add another.</Text>}
       </>}
     </AppScreen>
   );
 }
-const styles = StyleSheet.create({
+const createStyles = (AppColors: Palette) => StyleSheet.create({
   intro: { fontSize: 15, lineHeight: 22, color: AppColors.textMuted },
-  card: { backgroundColor: AppColors.white, borderRadius: 16, padding: 20, gap: 12, borderWidth: 1, borderColor: AppColors.border },
+  card: { backgroundColor: AppColors.surface, borderRadius: 16, padding: 20, gap: 12, borderWidth: 1, borderColor: AppColors.border },
   heading: { fontSize: 16, fontWeight: '600', color: AppColors.text, flexShrink: 1 },
   name: { fontSize: 15, fontWeight: '500', color: AppColors.text },
   secondary: { fontSize: 13, lineHeight: 20, color: AppColors.textMuted },
   address: { fontSize: 14, lineHeight: 21, color: AppColors.label },
-  badge: { fontSize: 12, fontWeight: '600', color: AppColors.primaryPressed, backgroundColor: AppColors.primarySoft, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 },
+  badge: { fontSize: 12, fontWeight: '600', color: AppColors.link, backgroundColor: AppColors.primarySoft, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   copy: { flex: 1, gap: 4 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 20, borderTopWidth: 1, borderTopColor: AppColors.border, paddingTop: 4 },
   action: { minHeight: 44, justifyContent: 'center' },
-  link: { fontSize: 14, fontWeight: '500', color: AppColors.primaryPressed },
+  link: { fontSize: 14, fontWeight: '500', color: AppColors.link },
   error: { color: AppColors.error, fontSize: 14, lineHeight: 20 },
-  success: { color: AppColors.primaryPressed, fontSize: 14 },
+  success: { color: AppColors.link, fontSize: 14 },
   confirm: { backgroundColor: AppColors.inputBg, padding: 12, borderRadius: 10, gap: 8 },
 });
