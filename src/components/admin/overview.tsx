@@ -4,7 +4,7 @@
 //   Needs attention  four tiles: orders to ship, orders waiting for stock,
 //                    products to restock, return requests
 //   Today            orders placed and their value (not money received),
-//                    with a link to the sales report (src/app/admin/sales.tsx)
+//                    with a link to Reports (src/app/admin/sales.tsx)
 //   Oldest awaiting dispatch
 //   Watch list       low and sold-out products: worth knowing, not urgent
 import { router, type Href } from 'expo-router';
@@ -211,7 +211,7 @@ function Today({ data }: { data: Dashboard }) {
   // All three side by side when there's room; on phones Paid goes below
   return (
     <Section title="Today · Nairobi time"
-      action={<TextButton label="Sales report" icon="chart" onPress={() => router.push('/admin/sales')} />}>
+      action={<TextButton label="Reports" icon="chart" onPress={() => router.push('/admin/sales')} />}>
       <FigureStrip figures={[
         { label: 'Orders placed', value: String(data.today.orders) },
         { label: 'Ordered value', value: formatPrice(data.today.orderedValue) },

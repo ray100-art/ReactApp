@@ -194,6 +194,20 @@ export function FilterChips<T extends string>({
   );
 }
 
+// A filter that's switched on from elsewhere (e.g. "Placed 29 Nov – 5 Dec",
+// from the Reports screen), shown as a chip with a cross to remove it.
+export function ActiveFilter({ label, onRemove, removeLabel }: { label: string; onRemove: () => void; removeLabel: string }) {
+  const styles = useAdminStyles(createStyles);
+  const { colors } = useAdminTheme();
+  return (
+    <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`${label}. ${removeLabel}`}
+      style={({ pressed, hovered }: PressState) => [styles.chip, styles.activeFilter, hovered && styles.chipHovered, pressed && styles.pressed]}>
+      <Text style={[styles.chipText, styles.activeFilterText]}>{label}</Text>
+      <Icon name="close" size={18} color={colors.textMuted} />
+    </Pressable>
+  );
+}
+
 export function SearchBox({ value, onChange, label, placeholder }: {
   value: string; onChange: (value: string) => void; label: string; placeholder: string;
 }) {
@@ -500,13 +514,15 @@ const createStyles = (colors: AdminPalette) => StyleSheet.create({
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap' },
   chip: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    minHeight: 40, paddingHorizontal: 14, borderRadius: 20,
+    minHeight: 44, paddingHorizontal: 14, borderRadius: 22,
     borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface,
   },
   chipHovered: { backgroundColor: colors.surfaceMuted },
   chipSelected: { borderColor: colors.chipSelected, backgroundColor: colors.chipSelected },
   chipText: { fontSize: 14, fontWeight: '500', color: colors.label },
   chipTextSelected: { fontWeight: '700', color: colors.onChipSelected },
+  activeFilter: { alignSelf: 'flex-start', paddingRight: space.md },
+  activeFilterText: { fontWeight: '600', color: colors.text },
 
   search: {
     flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 50, paddingLeft: 14,

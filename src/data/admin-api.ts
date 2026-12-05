@@ -78,7 +78,7 @@ function fail(error: { message: string }): never {
     throw new Error('This needs an admin account.');
   }
   if (/function .* does not exist|Could not find the function/i.test(message)) {
-    throw new Error('The admin database update isn’t installed yet. Run migrations 12 to 18 in Supabase.');
+    throw new Error('The admin database update isn’t installed yet. Run migrations 12 to 19 in Supabase.');
   }
   if (/phone_key/.test(message)) {
     throw new Error('Searching by phone needs the latest database update. Run supabase/18_search_and_sales.sql in Supabase.');
@@ -141,11 +141,55 @@ export async function getDashboard(): Promise<Dashboard> {
 }
 
 // ---------------------------------------------------------------------------
-// Sales report
+// Days in Nairobi
 // ---------------------------------------------------------------------------
-// Worked out by admin_sales_report (supabase/18_search_and_sales.sql): every
-// order that isn't cancelled, at its total (delivery included), on the day
-// it was placed in Nairobi. Ordered value, not money received.
+// The reports and the Orders date filter talk about whole days in Nairobi,
+// written "2026-12-05" (a "day key"). Kenya keeps UTC+3 all year (no summer
+// time), so a Nairobi day always starts at 00:00 +03:00.
+
+export type DayRange = { from: string; to: string }; // day keys, both days included
+
+const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
+// "2026-12-05" -> that day at midnight on this device, for showing it. The
+// date is already the Nairobi one, so the device's time zone mustn't move it.
+export function dateFromDayKey(text: string) {
+  const [year, month, day] = text.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+// The other way round: a date shown on this device -> "2026-12-05"
+export function dayKeyOf(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+// The moment a Nairobi day begins, for database filters: "2026-12-05T00:00:00+03:00"
+function nairobiStart(dayKey: string) {
+  return `${dayKey}T00:00:00+03:00`;
+}
+
+// "2026-12-05" -> "2026-12-06"
+function nextDayKey(dayKey: string) {
+  const date = dateFromDayKey(dayKey);
+  return dayKeyOf(new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1));
+}
+
+// A date range from the address (?from=2026-11-29&to=2026-12-05), or null when
+// it's missing or doesn't make sense (so a broken link shows every order)
+export function parseDayRange(from?: string, to?: string): DayRange | null {
+  if (!from || !to || !DAY_KEY.test(from) || !DAY_KEY.test(to) || from > to) return null;
+  if (Number.isNaN(dateFromDayKey(from).getTime()) || Number.isNaN(dateFromDayKey(to).getTime())) return null;
+  return { from, to };
+}
+
+// ---------------------------------------------------------------------------
+// Reports
+// ---------------------------------------------------------------------------
+// Worked out by admin_sales_report (supabase/18_search_and_sales.sql, with
+// more added by 19_reports.sql): every order that isn't cancelled, at its
+// total (delivery included), on the day it was placed in Nairobi. Ordered
+// value, not money received.
 
 export type SalesPeriod = '7d' | '30d' | '12w';
 
@@ -158,19 +202,29 @@ export const SALES_PERIODS: { id: SalesPeriod; label: string; before: string }[]
 // One bar of the chart: a day, or a week (Monday to Sunday; this week so far)
 export type SalesBucket = { start: Date; finish: Date; orders: number; value: number };
 
-export type BestSeller = { productId: string; title: string; units: number; value: number; orders: number };
+// owed: units of it customers are waiting for right now (null before 19_reports.sql)
+export type BestSeller = { productId: string; title: string; units: number; value: number; orders: number; owed: number | null };
+
+// Orders placed in the period, by where they stand now (cancelled included)
+export type StatusCount = { status: DbOrderStatus; orders: number; value: number };
 
 export type SalesReport = {
   period: SalesPeriod;
   step: 'day' | 'week';
   from: Date;
   to: Date;
+  range: DayRange; // the same days as day keys, for links to Orders
   buckets: SalesBucket[];
   totals: { orders: number; value: number; units: number };
   previous: { orders: number; value: number };
   cancelled: { orders: number; value: number };
-  bestSellers: BestSeller[];
+  bestSellers: BestSeller[]; // most pieces first
+  // The parts below come from 19_reports.sql; null until it has been run
+  bestByValue: BestSeller[] | null; // most value first: a list of its own, not bestSellers re-sorted
+  statuses: StatusCount[] | null;
 };
+
+type BestSellerJson = { product_id: string; title: string; units: number; value: number; orders: number; owed?: number };
 
 type SalesReportJson = {
   period: SalesPeriod;
@@ -181,14 +235,16 @@ type SalesReportJson = {
   totals: { orders: number; value: number; units: number };
   previous: { orders: number; value: number };
   cancelled: { orders: number; value: number };
-  best_sellers: { product_id: string; title: string; units: number; value: number; orders: number }[];
+  best_sellers: BestSellerJson[];
+  best_by_value?: BestSellerJson[];
+  statuses?: { status: DbOrderStatus; orders: number; value: number }[];
 };
 
-// "2026-12-05" -> that day at midnight on this device. The database already
-// worked out the Nairobi date, so the time zone mustn't move it again.
-function calendarDay(text: string) {
-  const [year, month, day] = text.split('-').map(Number);
-  return new Date(year, month - 1, day);
+function toBestSeller(b: BestSellerJson): BestSeller {
+  return {
+    productId: b.product_id, title: b.title, units: b.units, value: Number(b.value), orders: b.orders,
+    owed: typeof b.owed === 'number' ? b.owed : null,
+  };
 }
 
 export async function getSalesReport(period: SalesPeriod): Promise<SalesReport> {
@@ -196,15 +252,16 @@ export async function getSalesReport(period: SalesPeriod): Promise<SalesReport> 
   return {
     period: r.period,
     step: r.step,
-    from: calendarDay(r.from),
-    to: calendarDay(r.to),
-    buckets: r.buckets.map((b) => ({ start: calendarDay(b.start), finish: calendarDay(b.finish), orders: b.orders, value: Number(b.value) })),
+    from: dateFromDayKey(r.from),
+    to: dateFromDayKey(r.to),
+    range: { from: r.from, to: r.to },
+    buckets: r.buckets.map((b) => ({ start: dateFromDayKey(b.start), finish: dateFromDayKey(b.finish), orders: b.orders, value: Number(b.value) })),
     totals: { orders: r.totals.orders, value: Number(r.totals.value), units: r.totals.units },
     previous: { orders: r.previous.orders, value: Number(r.previous.value) },
     cancelled: { orders: r.cancelled.orders, value: Number(r.cancelled.value) },
-    bestSellers: r.best_sellers.map((b) => ({
-      productId: b.product_id, title: b.title, units: b.units, value: Number(b.value), orders: b.orders,
-    })),
+    bestSellers: r.best_sellers.map(toBestSeller),
+    bestByValue: r.best_by_value ? r.best_by_value.map(toBestSeller) : null,
+    statuses: r.statuses ? r.statuses.map((s) => ({ status: s.status, orders: s.orders, value: Number(s.value) })) : null,
   };
 }
 
@@ -277,7 +334,11 @@ const READINESS_BATCH = 500;
 // "Ready" and "Waiting" aren't stored in the database: they're worked out from
 // stock. For those two, we read paid orders a batch at a time and keep the
 // matching ones, until we have enough to fill the page or run out of orders.
-export async function getAdminOrders(filter: OrderFilter, search: string, limit = ORDER_PAGE_SIZE): Promise<AdminOrderSummary[]> {
+// range: only orders placed on those days (Nairobi time), as the Reports
+// screen counts them.
+export async function getAdminOrders(
+  filter: OrderFilter, search: string, limit = ORDER_PAGE_SIZE, range: DayRange | null = null,
+): Promise<AdminOrderSummary[]> {
   const toFulfil = filter === 'ready' || filter === 'waiting' || filter === 'pending_payment' || filter === 'processing';
   const byReadiness = filter === 'ready' || filter === 'waiting';
   const words = cleanSearch(search);
@@ -292,6 +353,10 @@ export async function getAdminOrders(filter: OrderFilter, search: string, limit 
       .order('id');
     if (byReadiness) request = request.eq('status', 'processing');
     else if (filter !== 'all') request = request.eq('status', filter);
+    if (range) {
+      // From the start of the first day up to (not including) the day after the last
+      request = request.gte('created_at', nairobiStart(range.from)).lt('created_at', nairobiStart(nextDayKey(range.to)));
+    }
     if (words) {
       // Order number, name, the phone as typed, or the phone however it was typed
       const phone = phoneKey ? `,phone_key.like.*${phoneKey}*` : '';

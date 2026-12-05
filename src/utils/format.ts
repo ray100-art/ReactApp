@@ -29,10 +29,25 @@ export function formatSold(sold: number) {
   return `${sold} sold`;
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 // Date -> "2 Dec 2026"
 export function formatDate(date: Date) {
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+// Date -> "2 Dec"
+export function formatDayMonth(date: Date) {
+  return `${date.getDate()} ${MONTHS[date.getMonth()]}`;
+}
+
+// Two days -> "1–7 Dec", "29 Nov – 5 Dec", or just "5 Dec" for one day.
+// Across a new year the years are added: "29 Dec 2026 – 4 Jan 2027".
+export function formatDayRange(from: Date, to: Date) {
+  if (from.getFullYear() !== to.getFullYear()) return `${formatDate(from)} – ${formatDate(to)}`;
+  if (from.getMonth() === to.getMonth() && from.getDate() === to.getDate()) return formatDayMonth(from);
+  if (from.getMonth() === to.getMonth()) return `${from.getDate()}–${formatDayMonth(to)}`;
+  return `${formatDayMonth(from)} – ${formatDayMonth(to)}`;
 }
 
 // How long ago, for queues: "12 min", "5 h", "2 days"

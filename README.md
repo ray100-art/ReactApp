@@ -69,7 +69,7 @@ Shoppers see backorders on the product page (for example, "2 in stock, 3 on back
 
 ## Shop admin
 
-The app has admin screens for running the shop: an overview of what needs doing, orders, products and stock, return requests and a sales report. Only accounts listed in the database's `admins` table can open them. Everyone else is sent back to the shop. The database also checks this on every admin action, so hiding the screens isn't the only protection. The app never holds a Supabase service key.
+The app has admin screens for running the shop: an overview of what needs doing, orders, products and stock, return requests and reports. Only accounts listed in the database's `admins` table can open them. Everyone else is sent back to the shop. The database also checks this on every admin action, so hiding the screens isn't the only protection. The app never holds a Supabase service key.
 
 ### Setting it up
 
@@ -81,6 +81,7 @@ The app has admin screens for running the shop: an overview of what needs doing,
    - `supabase/16_ship_lock.sql`: makes **Mark as shipped** safe when two admins work at once (it locks the order's products while checking stock).
    - `supabase/17_product_editor.sql`: adding products, editing their details, and uploading product photos (admins only).
    - `supabase/18_search_and_sales.sql`: finding orders by phone number however it was typed, and the sales report.
+   - `supabase/19_reports.sql`: orders by status, best sellers by order value, and what's owed of each best seller, for Reports.
 2. Make your own account an admin. Sign up in the app first, then run this with your email:
 
    ```sql
@@ -93,7 +94,7 @@ The app has admin screens for running the shop: an overview of what needs doing,
 
 ### Using it
 
-- **Add a product** with **Products → Add product**. Give it a photo, name, category, price and the units on the shelf now. The opening stock goes into the stock history like a delivery. A product can be added off sale, so you can finish it before customers see it.
+- **Add a product** with **Products → Add product**. Give it a photo, name, category, price and the units on the shelf now. The opening stock goes into the stock history like a delivery. A product can be added off sale, so you can finish it before customers see it. New products take backorders unless you switch **Allow backorders** off in the form.
 - **Edit a product's details** (name, category, description, options, photo, free delivery, flash deal) with **Edit details** on its admin page. Price, stock, on sale and backorders have their own forms on that page. If another admin saved the same product while you were editing, your save is refused and nothing is overwritten. Load their changes and try again.
 - Photos are shrunk to at most 1,200 pixels and saved as new files in the `product-images` bucket under `uploads/`. Replacing a photo doesn't delete the old file.
 - Products can't be deleted, because orders and the stock history point at them. Switch one **off sale** to hide it from the shop.
@@ -102,9 +103,15 @@ The app has admin screens for running the shop: an overview of what needs doing,
 - Cancelling an order puts its units back into stock. Marking a return **Received** lets you choose whether its units go back into stock. Leave that off for damaged goods.
 - **Refunded** only records that you've sent the money. Payments aren't connected yet, so nothing is paid from the app.
 - **Search orders** by order number, customer name or phone. A phone search finds the order however the number was typed: `0712 345 678`, `+254712345678` and `712345678` all find the same orders.
-- **Sales report**: **More → Sales report**, or **Sales report** next to Today on the Overview. Pick the last 7 days, 30 days or 12 weeks to see the ordered value per day (or per week), how it compares with the period before, and the 10 best sellers. Point at or tap a bar for its numbers, or use **Show as table**. It counts every order that isn't cancelled, at its total including delivery, on the day it was placed (Nairobi time). That's ordered value, not money received: payments aren't connected yet, and refunds aren't taken off.
+- **Reports**: **More → Reports**, or **Reports** next to Today on the Overview. Pick the last 7 days, 30 days or 12 weeks to see:
+  - the ordered value, how it compares with the period before, and the number of orders, average order and cancelled value;
+  - ordered value or number of orders per day (or per week). Point at or tap a bar for its numbers, or use **Show as table**;
+  - **Orders by status**: the orders placed in the period, by where they stand now, cancelled ones included. Tap a status, or **View orders**, to open those orders in Orders. The list then shows only orders placed on those days, with a chip such as "Placed 29 Nov – 5 Dec"; tap its cross to see every day again;
+  - **Best sellers**, by pieces or by order value, with how many units customers are still owed.
+
+  Ordered value counts every order that isn't cancelled, at its total including delivery, on the day it was placed (Nairobi time). It's not money received: payments aren't connected yet, and refunds aren't taken off.
 - Notes you add to orders and returns are for staff only. Customers see the new status, not your notes.
 
 ### Checking the SQL
 
-`node scripts/check-admin-sql.mjs` runs migrations `01`–`18` in a temporary in-memory database and tests the admin rules: who can act, stock maths, ready-to-ship, order and return status changes, adding and editing products, phone search and the sales report. It doesn't touch your real Supabase project.
+`node scripts/check-admin-sql.mjs` runs migrations `01`–`19` in a temporary in-memory database and tests the admin rules: who can act, stock maths, ready-to-ship, order and return status changes, adding and editing products, phone search, the sales report and orders by status. It doesn't touch your real Supabase project.

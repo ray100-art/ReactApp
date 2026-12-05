@@ -7,7 +7,7 @@ import { createAdminStyles, Divider, ListRow, PageTitle, Panel, Section } from '
 import { goToShopHome } from '@/components/app-screen';
 import { useAuth } from '@/context/auth';
 
-// Everything that isn't one of the main tabs: the sales report, returns, appearance, and the
+// Everything that isn't one of the main tabs: reports, returns, appearance, and the
 // way back to the shop.
 export default function AdminMore() {
   const styles = useAdminStyles(createStyles);
@@ -19,7 +19,7 @@ export default function AdminMore() {
 
       <Section title="Shop">
         <Panel>
-          <ListRow icon="chart" label="Sales report" detail="Sales per day or week, and best sellers"
+          <ListRow icon="chart" label="Reports" detail="Sales, orders by status and best sellers"
             onPress={() => router.push('/admin/sales')} />
           <Divider />
           <ListRow icon="returns" label="Returns" detail="Approve, receive and refund return requests"

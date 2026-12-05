@@ -78,7 +78,9 @@ function startingDraft(product?: EditableProduct): Draft {
     was: '',
     opening: '0',
     isActive: true,
-    allowBackorder: false,
+    // On, like the database's own default (10_allow_backorders.sql): customers
+    // can keep ordering when it sells out, and wait for the restock
+    allowBackorder: true,
     freeShipping: details?.freeShipping ?? false,
     isFlashDeal: details?.isFlashDeal ?? false,
   };

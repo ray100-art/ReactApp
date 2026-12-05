@@ -1,5 +1,5 @@
 // Checks the shop's database rules without touching the real database:
-// loads every migration (01-18) into a throwaway in-memory Postgres and tries
+// loads every migration (01-19) into a throwaway in-memory Postgres and tries
 // the admin features as an admin, as customers, and as a signed-out visitor.
 // Run with: node scripts/check-admin-sql.mjs
 import { PGlite } from '@electric-sql/pglite';
@@ -11,7 +11,7 @@ const MIGRATIONS = [
   '05_burst_collection.sql', '06_saved_addresses.sql', '07_return_requests.sql', '08_product_reviews.sql',
   '09_wishlist.sql', '10_allow_backorders.sql', '11_restock_cancelled_orders.sql', '12_admin_role.sql',
   '13_stock_movements.sql', '14_order_admin.sql', '15_returns_admin.sql', '16_ship_lock.sql',
-  '17_product_editor.sql', '18_search_and_sales.sql',
+  '17_product_editor.sql', '18_search_and_sales.sql', '19_reports.sql',
 ];
 
 const db = new PGlite();
@@ -463,4 +463,58 @@ assert.equal(new Date(`${quarter.buckets[0].start}T00:00:00Z`).getUTCDay(), 1, '
 assert.equal(quarter.buckets.at(-1).finish, nairobiToday, 'this week so far');
 assert.equal(quarter.buckets.reduce((sum, b) => sum + b.value, 0), quarter.totals.value);
 
-console.log('PASS: admin-only access, oldest-first readiness, status rules, stock counts, product edits, returns, stock history, dashboard (Nairobi time), shipping lock, adding and editing products, photo uploads, phone search, sales report');
+// ---------------------------------------------------------------------------
+// 19. Reports: orders by status, best sellers by value, what's owed
+// ---------------------------------------------------------------------------
+// Orders by status: every status, in a fixed order, adding up to every order
+// placed in the period (cancelled ones included)
+const STATUS_ORDER = ['pending_payment', 'processing', 'shipped', 'delivered', 'cancelled'];
+for (const r of [week, month, quarter]) {
+  assert.deepEqual(r.statuses.map((s) => s.status), STATUS_ORDER, 'every status is listed, in order');
+}
+const placedThisWeek = await one(`
+  select count(*)::int as orders, coalesce(sum(total), 0)::int as value from public.orders
+  where (created_at at time zone 'Africa/Nairobi')::date >= $1::date - 6`, [nairobiToday]);
+assert.equal(week.statuses.reduce((sum, s) => sum + s.orders, 0), placedThisWeek.orders);
+assert.equal(week.statuses.reduce((sum, s) => sum + s.value, 0), placedThisWeek.value);
+const cancelledRow = week.statuses.find((s) => s.status === 'cancelled');
+assert.deepEqual({ orders: cancelledRow.orders, value: cancelledRow.value }, week.cancelled, 'same cancelled numbers as the summary');
+// Without cancelled ones, the statuses are the sales figures
+const notCancelled = week.statuses.filter((s) => s.status !== 'cancelled');
+assert.equal(notCancelled.reduce((sum, s) => sum + s.orders, 0), week.totals.orders);
+assert.equal(notCancelled.reduce((sum, s) => sum + s.value, 0), week.totals.value);
+
+// Best by value is its own ranking: most value first, and a product with few
+// pieces but a high price can lead it. p1 (8,499 each) beats p3 (cheap, many).
+const pricey = await placeWithPhone('0700000003', [{ product_id: 'p1', quantity: 3 }]);
+const ranked = await report('7d');
+assert.ok(ranked.best_by_value.length > 0 && ranked.best_by_value.length <= 10);
+for (let i = 1; i < ranked.best_by_value.length; i++) {
+  assert.ok(ranked.best_by_value[i - 1].value >= ranked.best_by_value[i].value, 'most value first');
+}
+const topByValue = await one(`
+  select oi.product_id, sum(oi.quantity * oi.price)::int as value
+  from public.order_items oi join public.orders o on o.id = oi.order_id
+  where o.status <> 'cancelled' and (o.created_at at time zone 'Africa/Nairobi')::date >= $1::date - 6
+  group by oi.product_id order by value desc limit 1`, [nairobiToday]);
+assert.equal(ranked.best_by_value[0].product_id, topByValue.product_id);
+assert.equal(ranked.best_by_value[0].value, topByValue.value);
+// Both lists hold the same products' numbers, whichever way they're sorted
+for (const item of ranked.best_by_value) {
+  const same = ranked.best_sellers.find((b) => b.product_id === item.product_id);
+  if (same) assert.deepEqual(same, item);
+}
+
+// Owed matches the Products screen's number (admin_product_stock)
+for (const item of [...ranked.best_sellers, ...ranked.best_by_value]) {
+  assert.equal(item.owed, (await productStock(item.product_id))?.owed ?? 0, `owed for ${item.product_id}`);
+}
+// Selling out a best seller makes it owed
+await rows(`update public.products set stock = 0, allow_backorder = true where id = 'p1'`);
+const backordered = await placeWithPhone('0700000004', [{ product_id: 'p1', quantity: 2 }]);
+const owedNow = (await report('7d')).best_by_value.find((b) => b.product_id === 'p1');
+assert.ok(owedNow.owed >= 2, 'units ordered beyond stock are owed');
+assert.equal(owedNow.owed, (await productStock('p1')).owed);
+assert.ok(pricey.id && backordered.id);
+
+console.log('PASS: admin-only access, oldest-first readiness, status rules, stock counts, product edits, returns, stock history, dashboard (Nairobi time), shipping lock, adding and editing products, photo uploads, phone search, sales report, orders by status, best sellers by value');
