@@ -23,5 +23,5 @@ export default function AdminProductScreen() {
       </AdminScreen>
     );
   }
-  return <ProductDetail product={data.product} history={data.history} staleError={error} onChanged={reload} />;
+  return <ProductDetail product={data.product} about={data.about} history={data.history} staleError={error} onChanged={reload} />;
 }

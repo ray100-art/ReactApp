@@ -1,5 +1,5 @@
 // Checks the shop's database rules without touching the real database:
-// loads every migration (01-15) into a throwaway in-memory Postgres and tries
+// loads every migration (01-17) into a throwaway in-memory Postgres and tries
 // the admin features as an admin, as customers, and as a signed-out visitor.
 // Run with: node scripts/check-admin-sql.mjs
 import { PGlite } from '@electric-sql/pglite';
@@ -10,7 +10,8 @@ const MIGRATIONS = [
   '01_schema.sql', '02_seed.sql', '03_photo_collection.sql', '04_shopping_categories.sql',
   '05_burst_collection.sql', '06_saved_addresses.sql', '07_return_requests.sql', '08_product_reviews.sql',
   '09_wishlist.sql', '10_allow_backorders.sql', '11_restock_cancelled_orders.sql', '12_admin_role.sql',
-  '13_stock_movements.sql', '14_order_admin.sql', '15_returns_admin.sql',
+  '13_stock_movements.sql', '14_order_admin.sql', '15_returns_admin.sql', '16_ship_lock.sql',
+  '17_product_editor.sql',
 ];
 
 const db = new PGlite();
@@ -25,6 +26,11 @@ await db.exec(`
   grant usage on schema auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
   create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  -- Uploaded files. In Supabase this table already exists with its security rules switched on.
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid);
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated;
+  grant select, insert on storage.objects to anon, authenticated;
 `);
 for (const file of MIGRATIONS) {
   try {
@@ -262,4 +268,126 @@ assert.equal(d.oldest[0].id, late.id, 'oldest awaiting dispatch comes first');
 assert.equal(d.oldest[0].customer, 'Test');
 assert.ok(d.oldest.every((o) => ['ready', 'waiting_for_stock', 'awaiting_payment'].includes(o.state)));
 
-console.log('PASS: admin-only access, oldest-first readiness, status rules, stock counts, product edits, returns, stock history, dashboard (Nairobi time)');
+// ---------------------------------------------------------------------------
+// 16. Shipping locks the order's products before checking stock
+// ---------------------------------------------------------------------------
+// This test database has one connection, so two admins at once can't be
+// acted out here. Instead: the lock is in place, and shipping an order with
+// several different products still works.
+const shipSource = (await one(`select pg_get_functiondef('public.admin_set_order_status(uuid, text, text)'::regprocedure) as src`)).src;
+assert.match(shipSource, /order by p\.id\s+for update of p/, 'shipping locks the products, in id order');
+assert.ok(shipSource.indexOf('for update of p') < shipSource.indexOf('order_line_shortages'), 'the lock comes before the stock check');
+await as(ADMIN, `select public.admin_restock('sp1', 5, null)`);
+await as(ADMIN, `select public.admin_restock('sp2', 5, null)`);
+const mixed = await order(ANN, [{ product_id: 'sp2', quantity: 1 }, { product_id: 'sp1', quantity: 1 }]);
+await setStatus(mixed.id, 'shipped');
+assert.equal((await one('select status from public.orders where id = $1', [mixed.id])).status, 'shipped');
+
+// The Products "Low or sold out" filter (admin-api.ts) picks the same
+// products as the Overview's watch list
+const lowFilter = (await as(ADMIN, `select count(*)::int as n from public.products where is_active
+  and ((stock >= 1 and stock <= 5) or (stock <= 0 and allow_backorder is false and sold > 0))`))[0].n;
+assert.equal(lowFilter, (await dashboard()).low_stock_count, 'Low or sold out filter matches the watch list');
+
+// Admins can read off-sale products (so the shop's own queries must ask for
+// is_active, see shop-api.ts); customers can't
+await rows(`update public.products set is_active = false where id = 'p1'`);
+assert.equal((await as(ADMIN, `select count(*)::int as n from public.products where id = 'p1'`))[0].n, 1);
+assert.equal((await as(ADMIN, `select count(*)::int as n from public.products where id = 'p1' and is_active`))[0].n, 0);
+assert.equal((await as(ANN, `select count(*)::int as n from public.products where id = 'p1'`))[0].n, 0);
+await rows(`update public.products set is_active = true where id = 'p1'`);
+
+// ---------------------------------------------------------------------------
+// 17. Adding products and editing their details
+// ---------------------------------------------------------------------------
+const createArgs = (overrides = {}) => {
+  const a = {
+    category: 'kitchen', title: 'Kikoy beach towel', description: 'Handwoven cotton.', options: [], image: null,
+    price: 2400, was: null, opening: 0, active: true, backorder: true, free: false, flash: false, ...overrides,
+  };
+  return [a.category, a.title, a.description, JSON.stringify(a.options), a.image, a.price, a.was, a.opening,
+    a.active, a.backorder, a.free, a.flash];
+};
+const create = (uid, overrides) => as(uid,
+  'select * from public.admin_create_product($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12)', createArgs(overrides));
+
+await assert.rejects(create(ANN), /Not allowed/);
+await assert.rejects(create(null), /permission denied/);
+
+// Opening stock goes into the history as a restock, by this admin
+const towel = (await create(ADMIN, {
+  title: '  Kikoy beach towel  ', opening: 7, was: 3000, image: 'uploads/3f2a9c1e-77.jpg',
+  options: [{ name: ' Colour ', values: ['Ocean blue', ' Ocean blue', '', 'Sand'] }, { name: 'Size', values: ['Large'] }],
+}))[0];
+assert.equal(towel.title, 'Kikoy beach towel');
+assert.equal(towel.stock, 7);
+assert.equal(towel.sold, 0);
+assert.deepEqual(towel.options, [{ name: 'Colour', values: ['Ocean blue', 'Sand'] }, { name: 'Size', values: ['Large'] }]);
+assert.ok(towel.id.startsWith('prd_'));
+assert.equal((await one(`select count(*)::int as n from public.products where title = 'Kikoy beach towel'`)).n, 1, 'created once');
+const opening = await rows('select change, stock_after, reason, note, actor from public.stock_movements where product_id = $1', [towel.id]);
+assert.deepEqual(opening, [{ change: 7, stock_after: 7, reason: 'restock', note: 'Opening stock', actor: ADMIN }]);
+// On sale straight away: customers and visitors see it
+assert.equal((await as(null, 'select count(*)::int as n from public.products where id = $1', [towel.id]))[0].n, 1);
+
+// No opening stock: no history row. Off sale: customers don't see it
+const hidden = (await create(ADMIN, { title: 'Draft product', active: false }))[0];
+assert.equal(hidden.stock, 0);
+assert.equal((await rows('select count(*)::int as n from public.stock_movements where product_id = $1', [hidden.id]))[0].n, 0);
+assert.equal((await as(ANN, 'select count(*)::int as n from public.products where id = $1', [hidden.id]))[0].n, 0);
+
+// What's refused, with a message an admin can act on
+await assert.rejects(create(ADMIN, { title: 'ab' }), /between 3 and 140/);
+await assert.rejects(create(ADMIN, { category: 'nope' }), /Choose a category/);
+await assert.rejects(create(ADMIN, { price: 0 }), /between KSh 1/);
+await assert.rejects(create(ADMIN, { was: 2400 }), /must be higher/);
+await assert.rejects(create(ADMIN, { opening: -1 }), /between 0 and 10,000/);
+await assert.rejects(create(ADMIN, { image: '../k3.jpg' }), /photo can't be used/);
+await assert.rejects(create(ADMIN, { image: 'k3.jpg' }), /photo can't be used/);
+await assert.rejects(create(ADMIN, { options: [1, 2, 3, 4].map((n) => ({ name: `O${n}`, values: ['x'] })) }), /at most 3 options/);
+await assert.rejects(create(ADMIN, { options: [{ name: 'Colour', values: ['x'] }, { name: 'colour', values: ['y'] }] }), /both called/);
+await assert.rejects(create(ADMIN, { options: [{ name: 'Colour', values: ['', ' '] }] }), /between 1 and 20 choices/);
+await assert.rejects(create(ADMIN, { options: [{ name: '', values: ['x'] }] }), /needs a name/);
+
+// Editing details: the app sends the details as it loaded them
+const detailsOf = async (id) => (await one(
+  `select category_id, title, description, options, image_path, free_shipping, is_flash_deal from public.products where id = $1`, [id]));
+const edit = (uid, id, expected, changes = {}) => {
+  const d = { ...expected, ...changes };
+  return as(uid, 'select * from public.admin_update_product_details($1, $2::jsonb, $3, $4, $5, $6::jsonb, $7, $8, $9)', [
+    id, JSON.stringify(expected), d.category_id, d.title, d.description, JSON.stringify(d.options), d.image_path,
+    d.free_shipping, d.is_flash_deal]);
+};
+const loaded = await detailsOf(towel.id);
+await assert.rejects(edit(ANN, towel.id, loaded, { title: 'Hacked' }), /Not allowed/);
+
+// A restock in between isn't a clash: stock isn't one of the details
+await as(ADMIN, `select public.admin_restock($1, 3, null)`, [towel.id]);
+const edited = (await edit(ADMIN, towel.id, loaded, { title: 'Kikoy towel, large', is_flash_deal: true, free_shipping: true }))[0];
+assert.equal(edited.title, 'Kikoy towel, large');
+assert.equal(edited.stock, 10);
+assert.equal(edited.price, 2400, 'price is left alone');
+
+// Saving from the old copy again would undo that change: refused
+await assert.rejects(edit(ADMIN, towel.id, loaded, { description: 'Other text' }), /Someone else changed this product/);
+assert.equal((await detailsOf(towel.id)).title, 'Kikoy towel, large');
+
+// Photos: keep the current one, switch to a new upload, or remove it; never point at some other file
+const seedPhoto = await detailsOf('k3');
+assert.equal((await edit(ADMIN, 'k3', seedPhoto, { description: 'Airtight lids.' }))[0].image_path, 'k3.jpg');
+const k3 = await detailsOf('k3');
+await assert.rejects(edit(ADMIN, 'k3', k3, { image_path: 'p1.jpg' }), /photo can't be used/);
+assert.equal((await edit(ADMIN, 'k3', k3, { image_path: 'uploads/a1b2c3d4e5.webp' }))[0].image_path, 'uploads/a1b2c3d4e5.webp');
+assert.equal((await edit(ADMIN, 'k3', await detailsOf('k3'), { image_path: null }))[0].image_path, null);
+await assert.rejects(edit(ADMIN, 'nope', k3), /Product not found/);
+
+// Uploading photos: admins only, as new files under uploads/ in the product photo bucket
+const upload = (uid, bucket, name) => as(uid, 'insert into storage.objects (bucket_id, name) values ($1, $2)', [bucket, name]);
+await upload(ADMIN, 'product-images', 'uploads/0a1b2c3d4e5f.jpg');
+await assert.rejects(upload(ANN, 'product-images', 'uploads/0a1b2c3d4e60.jpg'), /row-level security/);
+await assert.rejects(upload(null, 'product-images', 'uploads/0a1b2c3d4e61.jpg'), /row-level security/);
+await assert.rejects(upload(ADMIN, 'product-images', 'k3.jpg'), /row-level security/);
+await assert.rejects(upload(ADMIN, 'product-images', 'uploads/../k3.jpg'), /row-level security/);
+await assert.rejects(upload(ADMIN, 'avatars', 'uploads/0a1b2c3d4e62.jpg'), /row-level security/);
+
+console.log('PASS: admin-only access, oldest-first readiness, status rules, stock counts, product edits, returns, stock history, dashboard (Nairobi time), shipping lock, adding and editing products, photo uploads');

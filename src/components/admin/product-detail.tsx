@@ -5,45 +5,45 @@
 //   Restock        the main stock action: adds units that arrived
 //   Count stock    replaces the count after counting the shelf (asks first)
 //   Price and availability
+//   Details        category, options, delivery, description; "Edit details"
+//                  opens their form (src/app/admin/product/edit/[id].tsx)
 //   Stock history  every change: how much, why, when and who
 //
 // Wide screens put the forms in a narrower right-hand column.
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AdminScreen } from '@/components/admin/admin-screen';
 import { ConfirmDialog, type ConfirmRequest } from '@/components/admin/confirm-dialog';
 import { DetailColumns, DetailHeader, FigureStrip, useDetailColumns } from '@/components/admin/detail';
+import { useLeftMessage } from '@/components/admin/flash';
+import { errorText, wholeNumber } from '@/components/admin/form-utils';
 import { radius, space, useAdminLayout, useAdminStyles, type AdminPalette } from '@/components/admin/theme';
 import {
-  ActionButton, createAdminStyles, Divider, Field, Message, Panel, Section, Tag, ToggleRow,
+  ActionButton, createAdminStyles, Detail, Divider, Field, Message, Panel, Section, Tag, TextButton, ToggleRow,
 } from '@/components/admin/ui';
 import { ProductImage } from '@/components/shop/product-image';
 import { useAuth } from '@/context/auth';
 import {
-  countStock, LOW_STOCK_LIMIT, restockProduct, STOCK_REASON_LABELS, updateProduct, type AdminProduct, type StockMovement,
+  countStock, LOW_STOCK_LIMIT, restockProduct, STOCK_REASON_LABELS, updateProduct, type AdminProduct, type ProductAbout,
+  type StockMovement,
 } from '@/data/admin-api';
 import { formatDateTime, formatPrice } from '@/utils/format';
 
 type Result = { tone: 'success' | 'error'; text: string } | null;
 
-// Whole numbers only; '' or anything else -> null
-function wholeNumber(text: string): number | null {
-  const clean = text.replace(/[,\s]/g, '');
-  return /^\d+$/.test(clean) ? Number(clean) : null;
-}
-
 function units(count: number) {
   return `${count} ${count === 1 ? 'unit' : 'units'}`;
 }
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Please try again.');
-
-export function ProductDetail({ product, history, staleError = '', onChanged }: {
-  product: AdminProduct; history: StockMovement[]; staleError?: string; onChanged: () => void;
+export function ProductDetail({ product, about, history, staleError = '', onChanged }: {
+  product: AdminProduct; about: ProductAbout; history: StockMovement[]; staleError?: string; onChanged: () => void;
 }) {
   const styles = useAdminStyles(createStyles);
   const twoColumns = useDetailColumns();
+  // "Product added." or "Details saved.", left by the form that just closed
+  const saved = useLeftMessage(`product:${product.id}`);
   const onSale = !!product.originalPrice && product.originalPrice > product.price;
 
   const header = (
@@ -68,6 +68,7 @@ export function ProductDetail({ product, history, staleError = '', onChanged }: 
     />
   );
   const stale = !!staleError && <Message tone="error" text={`Showing the product as last loaded. ${staleError}`} />;
+  const details = <Details product={product} about={about} />;
   const stock = <Stock product={product} />;
   const restock = <RestockForm product={product} onDone={onChanged} />;
   const count = <CountForm product={product} onDone={onChanged} />;
@@ -77,13 +78,56 @@ export function ProductDetail({ product, history, staleError = '', onChanged }: 
   return (
     <AdminScreen title="Product details">
       {header}
+      {!!saved && <Message tone="success" text={saved} />}
       {stale}
       {twoColumns ? (
-        <DetailColumns main={<>{stock}{historyList}</>} side={<>{restock}{count}{price}</>} />
+        <DetailColumns main={<>{stock}{details}{historyList}</>} side={<>{restock}{count}{price}</>} />
       ) : (
-        <>{stock}{restock}{count}{price}{historyList}</>
+        <>{stock}{restock}{count}{price}{details}{historyList}</>
       )}
     </AdminScreen>
+  );
+}
+
+// What customers see besides price and stock. Changed on its own form.
+function Details({ product, about }: { product: AdminProduct; about: ProductAbout }) {
+  const styles = useAdminStyles(createStyles);
+  return (
+    <Section title="Details"
+      action={
+        <View style={styles.sectionLinks}>
+          {product.isActive && (
+            <TextButton label="View in shop" icon="open" accessibilityLabel={`View ${product.title} in the shop`}
+              onPress={() => router.push({ pathname: '/product/[id]', params: { id: product.id } })} />
+          )}
+          <TextButton label="Edit details" icon="edit" accessibilityLabel={`Edit the details of ${product.title}`}
+            onPress={() => router.push({ pathname: '/admin/product/edit/[id]', params: { id: product.id } })} />
+        </View>
+      }>
+      <Panel padded>
+        <View style={styles.details}>
+          <Detail label="Category" value={about.categoryName} />
+          <Detail label="Delivery" value={about.freeShipping ? 'Free delivery' : 'Usual delivery fee'} />
+          <Detail label="Flash deal" value={about.isFlashDeal ? 'Yes, listed in Flash deals' : 'No'} />
+          <Divider />
+          <View style={styles.aboutBlock}>
+            <Text style={styles.aboutLabel}>Options</Text>
+            {about.options.length === 0 ? <Text style={styles.muted}>None: customers buy it as it is.</Text>
+              : about.options.map((option) => (
+                <Text key={option.name} style={styles.body}>
+                  <Text style={styles.optionName}>{option.name}: </Text>{option.values.join(', ')}
+                </Text>
+              ))}
+          </View>
+          <View style={styles.aboutBlock}>
+            <Text style={styles.aboutLabel}>Description</Text>
+            {about.description.trim()
+              ? <Text style={styles.body} numberOfLines={6}>{about.description}</Text>
+              : <Text style={styles.muted}>No description yet.</Text>}
+          </View>
+        </View>
+      </Panel>
+    </Section>
   );
 }
 
@@ -223,18 +267,61 @@ function CountForm({ product, onDone }: { product: AdminProduct; onDone: () => v
   );
 }
 
+// The form's four values, as the database has them now
+function savedValues(product: AdminProduct) {
+  return {
+    price: String(product.price),
+    was: product.originalPrice === null ? '' : String(product.originalPrice),
+    isActive: product.isActive,
+    allowBackorder: product.allowBackorder,
+  };
+}
+
 function PriceForm({ product, onDone }: { product: AdminProduct; onDone: () => void }) {
   const styles = useAdminStyles(createStyles);
-  const [price, setPrice] = useState(String(product.price));
-  const [was, setWas] = useState(product.originalPrice === null ? '' : String(product.originalPrice));
-  const [isActive, setIsActive] = useState(product.isActive);
-  const [allowBackorder, setAllowBackorder] = useState(product.allowBackorder);
+  const saved = savedValues(product);
+  const [price, setPrice] = useState(saved.price);
+  const [was, setWas] = useState(saved.was);
+  const [isActive, setIsActive] = useState(saved.isActive);
+  const [allowBackorder, setAllowBackorder] = useState(saved.allowBackorder);
   const [errors, setErrors] = useState<{ price?: string; was?: string }>({});
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result>(null);
+  // Someone else changed a field that this admin has also edited
+  const [conflict, setConflict] = useState(false);
 
-  const changed = price !== String(product.price) || was !== (product.originalPrice === null ? '' : String(product.originalPrice))
-    || isActive !== product.isActive || allowBackorder !== product.allowBackorder;
+  // When fresh data arrives (after a refresh, or another admin's change),
+  // fields nobody touched here take the new values. Fields this admin edited
+  // keep their edit; if the same field also changed in the database, we say
+  // so, so saving can't quietly undo someone else's change.
+  const [base, setBase] = useState(saved);
+  if (saved.price !== base.price || saved.was !== base.was
+    || saved.isActive !== base.isActive || saved.allowBackorder !== base.allowBackorder) {
+    // Changes state while drawing, React's recommended way to follow new props
+    const clash = (mine: unknown, before: unknown, now: unknown) => mine !== before && now !== before && mine !== now;
+    if (clash(price, base.price, saved.price) || clash(was, base.was, saved.was)
+      || clash(isActive, base.isActive, saved.isActive) || clash(allowBackorder, base.allowBackorder, saved.allowBackorder)) {
+      setConflict(true);
+    }
+    if (price === base.price) setPrice(saved.price);
+    if (was === base.was) setWas(saved.was);
+    if (isActive === base.isActive) setIsActive(saved.isActive);
+    if (allowBackorder === base.allowBackorder) setAllowBackorder(saved.allowBackorder);
+    setBase(saved);
+  }
+
+  const changed = price !== saved.price || was !== saved.was
+    || isActive !== saved.isActive || allowBackorder !== saved.allowBackorder;
+
+  // Throw away this admin's edits and show what the database has
+  function discard() {
+    setPrice(saved.price);
+    setWas(saved.was);
+    setIsActive(saved.isActive);
+    setAllowBackorder(saved.allowBackorder);
+    setErrors({});
+    setConflict(false);
+  }
 
   async function save() {
     const newPrice = wholeNumber(price);
@@ -251,6 +338,7 @@ function PriceForm({ product, onDone }: { product: AdminProduct; onDone: () => v
     setResult(null);
     try {
       await updateProduct(product.id, { price: newPrice, originalPrice: newWas, isActive, allowBackorder });
+      setConflict(false);
       setResult({ tone: 'success', text: 'Saved. Existing orders keep the price they were placed at.' });
       onDone();
     } catch (e) {
@@ -276,10 +364,15 @@ function PriceForm({ product, onDone }: { product: AdminProduct; onDone: () => v
               detail={allowBackorder ? 'Can be ordered beyond stock; customers are told it ships when restocked' : 'Stops at the stock available'}
               value={allowBackorder} onChange={setAllowBackorder} />
           </View>
+          {conflict && changed && (
+            <Message tone="warning"
+              text="Someone else changed this product while you were editing. Fields you hadn’t touched now show the new values. Check yours before saving: saving replaces theirs." />
+          )}
           <Message tone={result?.tone ?? 'success'} text={result?.text ?? ''} />
           <View style={styles.buttons}>
             <ActionButton label="Save changes" variant="secondary" onPress={save} busy={busy} disabled={!changed}
               accessibilityHint={changed ? undefined : 'Change something first'} />
+            {changed && <TextButton label="Discard changes" onPress={discard} disabled={busy} />}
           </View>
         </View>
       </Panel>
@@ -352,6 +445,11 @@ const createStyles = (colors: AdminPalette) => StyleSheet.create({
   was: { fontSize: 15, color: colors.textMuted, textDecorationLine: 'line-through' },
   explain: { gap: space.xs },
   form: { gap: space.lg },
+  sectionLinks: { flexDirection: 'row', flexWrap: 'wrap', marginRight: -10 },
+  details: { gap: space.md },
+  aboutBlock: { gap: 4 },
+  aboutLabel: { fontSize: 15, lineHeight: 20, color: colors.textMuted },
+  optionName: { fontWeight: '600' },
 
   emptyHistory: { padding: space.lg },
   move: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: space.md, paddingHorizontal: space.lg },

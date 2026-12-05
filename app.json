@@ -33,7 +33,13 @@
           "imageWidth": 120
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Sokoni opens your photos so you can add a picture to a product you sell."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

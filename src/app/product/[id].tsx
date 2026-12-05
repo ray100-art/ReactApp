@@ -159,8 +159,12 @@ function ProductDetails({ product }: { product: Product }) {
           {product.title}
         </Text>
         <Text style={styles.meta}>
-          <Text style={styles.star}>★ {product.rating.toFixed(1)}</Text>
-          {`  ·  ${product.reviewCount.toLocaleString()} reviews  ·  ${formatSold(product.sold)}`}
+          {product.reviewCount > 0 ? (
+            <>
+              <Text style={styles.star}>★ {product.rating.toFixed(1)}</Text>
+              {`  ·  ${product.reviewCount.toLocaleString()} ${product.reviewCount === 1 ? 'review' : 'reviews'}  ·  ${formatSold(product.sold)}`}
+            </>
+          ) : `New  ·  No reviews yet  ·  ${formatSold(product.sold)}`}
         </Text>
       </View>
 

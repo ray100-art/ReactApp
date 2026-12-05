@@ -150,18 +150,20 @@ export function PressRow({ onPress, accessibilityLabel, children }: {
 // Filters and search
 // ---------------------------------------------------------------------------
 
-// One-of-many filter. Wraps onto more lines where there's room; on phones it
+// One-of-many choice. Wraps onto more lines where there's room; on phones it
 // scrolls sideways instead, and starts scrolled to the chosen chip.
+// alwaysWrap: wrap on phones too, for long lists where every choice should
+// be visible (e.g. categories in a form).
 export function FilterChips<T extends string>({
-  options, value, onChange, label,
+  options, value, onChange, label, alwaysWrap = false,
 }: {
-  options: { id: T; label: string }[]; value: T; onChange: (value: T) => void; label: string;
+  options: { id: T; label: string }[]; value: T; onChange: (value: T) => void; label: string; alwaysWrap?: boolean;
 }) {
   const styles = useAdminStyles(createStyles);
   const { colors } = useAdminTheme();
   const { contentWidth } = useAdminLayout();
   const scroller = useRef<ScrollViewInstance>(null);
-  const wrap = contentWidth >= 600;
+  const wrap = alwaysWrap || contentWidth >= 600;
 
   const chips = options.map((option) => {
     const selected = option.id === value;
@@ -415,7 +417,8 @@ export function Field({ label, hint, error, ...inputProps }: Omit<TextInputProps
         {...inputProps}
         onFocus={(event) => { setFocused(true); inputProps.onFocus?.(event); }}
         onBlur={(event) => { setFocused(false); inputProps.onBlur?.(event); }}
-        style={[styles.fieldInput, focused && styles.fieldInputFocused, !!error && styles.fieldInputError]}
+        style={[styles.fieldInput, inputProps.multiline && styles.fieldInputMultiline, focused && styles.fieldInputFocused,
+          !!error && styles.fieldInputError]}
       />
       {error ? (
         <View style={styles.fieldErrorRow}>
@@ -553,6 +556,7 @@ const createStyles = (colors: AdminPalette) => StyleSheet.create({
     minHeight: 48, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16, color: colors.text,
     borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.inputBg,
   },
+  fieldInputMultiline: { minHeight: 128, textAlignVertical: 'top' },
   fieldInputFocused: { borderColor: colors.primary, borderWidth: 2, paddingHorizontal: 13 },
   fieldInputError: { borderColor: colors.danger },
   fieldHint: { fontSize: 14, lineHeight: 20, color: colors.textMuted },

@@ -8,6 +8,8 @@ export default function AdminLayout() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="order/[id]" />
       <Stack.Screen name="product/[id]" />
+      <Stack.Screen name="product/new" />
+      <Stack.Screen name="product/edit/[id]" />
       <Stack.Screen name="returns" />
       <Stack.Screen name="return/[id]" />
     </Stack>

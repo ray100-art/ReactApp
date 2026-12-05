@@ -29,7 +29,9 @@ export function ProductCard({ product }: { product: Product }) {
         </Text>
         <Price price={product.price} originalPrice={product.originalPrice} />
         <Text style={styles.meta} numberOfLines={1}>
-          <Text style={styles.star}>★</Text> {product.rating.toFixed(1)} · {formatSold(product.sold)}
+          {/* No reviews yet: "New", not a 0.0 rating that looks like a bad one */}
+          {product.reviewCount > 0 ? <><Text style={styles.star}>★</Text> {product.rating.toFixed(1)} · </> : 'New · '}
+          {formatSold(product.sold)}
         </Text>
         {product.freeShipping && <Text style={styles.freeShipping}>Free delivery</Text>}
       </View>

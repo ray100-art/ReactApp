@@ -10,7 +10,7 @@
 import { supabase } from '@/lib/supabase';
 
 import { STATUS_LABELS, type OrderStatus } from './orders-api';
-import { photoFromPath, type Photo } from './shop-api';
+import { photoFromPath, type Photo, type ProductOption } from './shop-api';
 
 // ---------------------------------------------------------------------------
 // Shared
@@ -78,7 +78,7 @@ function fail(error: { message: string }): never {
     throw new Error('This needs an admin account.');
   }
   if (/function .* does not exist|Could not find the function/i.test(message)) {
-    throw new Error('The admin database update isn’t installed yet. Run migrations 12 to 15 in Supabase.');
+    throw new Error('The admin database update isn’t installed yet. Run migrations 12 to 17 in Supabase.');
   }
   throw new Error(message || 'Something went wrong. Please try again.');
 }
@@ -182,32 +182,42 @@ function cleanSearch(text: string) {
 
 export const ORDER_PAGE_SIZE = 50;
 
-// Unshipped orders (to fulfil) come oldest first; finished ones newest first
+type OrderRow = {
+  id: string; order_number: string; status: DbOrderStatus; recipient_name: string; phone: string;
+  total: number; created_at: string; order_items: { quantity: number }[];
+};
+
+// How many orders to read at a time while looking for Ready or Waiting ones
+const READINESS_BATCH = 500;
+
+// Unshipped orders (to fulfil) come oldest first; finished ones newest first.
+// "Ready" and "Waiting" aren't stored in the database: they're worked out from
+// stock. For those two, we read paid orders a batch at a time and keep the
+// matching ones, until we have enough to fill the page or run out of orders.
 export async function getAdminOrders(filter: OrderFilter, search: string, limit = ORDER_PAGE_SIZE): Promise<AdminOrderSummary[]> {
   const toFulfil = filter === 'ready' || filter === 'waiting' || filter === 'pending_payment' || filter === 'processing';
-  let request = supabase
-    .from('orders')
-    .select('id, order_number, status, recipient_name, phone, total, created_at, order_items (quantity)')
-    .order('created_at', { ascending: toFulfil });
-  if (filter === 'ready' || filter === 'waiting') request = request.eq('status', 'processing');
-  else if (filter !== 'all') request = request.eq('status', filter);
-
+  const byReadiness = filter === 'ready' || filter === 'waiting';
   const words = cleanSearch(search);
-  if (words) request = request.or(`order_number.ilike.*${words}*,phone.ilike.*${words}*,recipient_name.ilike.*${words}*`);
 
-  // For "Ready" and "Waiting" we filter after reading readiness, so read more rows
-  const wanted = filter === 'ready' || filter === 'waiting' ? 1000 : limit;
-  const [orders, readiness] = await Promise.all([
-    request.range(0, wanted - 1),
-    supabase.rpc('admin_order_readiness'),
-  ]);
-  const rows = check(orders) as {
-    id: string; order_number: string; status: DbOrderStatus; recipient_name: string; phone: string;
-    total: number; created_at: string; order_items: { quantity: number }[];
-  }[];
-  const ready = new Map((check(readiness) as ReadinessRow[]).map((r) => [r.order_id, r]));
+  // A fresh request for one stretch of the list (from, to: row numbers)
+  function page(from: number, to: number) {
+    let request = supabase
+      .from('orders')
+      .select('id, order_number, status, recipient_name, phone, total, created_at, order_items (quantity)')
+      .order('created_at', { ascending: toFulfil })
+      .order('id');
+    if (byReadiness) request = request.eq('status', 'processing');
+    else if (filter !== 'all') request = request.eq('status', filter);
+    if (words) request = request.or(`order_number.ilike.*${words}*,phone.ilike.*${words}*,recipient_name.ilike.*${words}*`);
+    return request.range(from, to);
+  }
 
-  const list = rows.map((row): AdminOrderSummary => ({
+  // Readiness and the first stretch of orders are read at the same time
+  const firstSize = byReadiness ? READINESS_BATCH : limit;
+  const [readinessResult, firstPage] = await Promise.all([supabase.rpc('admin_order_readiness'), page(0, firstSize - 1)]);
+  const ready = new Map((check(readinessResult) as ReadinessRow[]).map((r) => [r.order_id, r]));
+
+  const toSummary = (row: OrderRow): AdminOrderSummary => ({
     id: row.id,
     orderNumber: row.order_number,
     status: row.status,
@@ -218,10 +228,20 @@ export async function getAdminOrders(filter: OrderFilter, search: string, limit 
     createdAt: new Date(row.created_at),
     readiness: readinessOf(ready.get(row.id)),
     unitsShort: ready.get(row.id)?.units_short ?? 0,
-  }));
-  if (filter === 'ready') return list.filter((o) => o.readiness === 'ready').slice(0, limit);
-  if (filter === 'waiting') return list.filter((o) => o.readiness === 'waiting_for_stock').slice(0, limit);
-  return list;
+  });
+
+  let rows = check(firstPage) as OrderRow[];
+  if (!byReadiness) return rows.map(toSummary);
+
+  const wanted = filter === 'ready' ? 'ready' : 'waiting_for_stock';
+  const found: AdminOrderSummary[] = [];
+  for (let offset = 0; ; ) {
+    found.push(...rows.map(toSummary).filter((o) => o.readiness === wanted));
+    if (found.length >= limit || rows.length < READINESS_BATCH) break; // page full, or no more orders
+    offset += READINESS_BATCH;
+    rows = check(await page(offset, offset + READINESS_BATCH - 1)) as OrderRow[];
+  }
+  return found.slice(0, limit);
 }
 
 export type AdminOrderLine = {
@@ -326,7 +346,7 @@ export type ProductFilter = 'all' | 'owed' | 'low' | 'off_sale' | 'no_backorder'
 export const PRODUCT_FILTERS: { id: ProductFilter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'owed', label: 'Owed' },
-  { id: 'low', label: 'Low stock' },
+  { id: 'low', label: 'Low or sold out' },
   { id: 'off_sale', label: 'Off sale' },
   { id: 'no_backorder', label: 'Backorder off' },
 ];
@@ -384,7 +404,13 @@ export async function getAdminProducts(filter: ProductFilter, search: string): P
     if (words) request = request.or(`title.ilike.*${words}*,id.ilike.*${words}*`);
     if (filter === 'off_sale') request = request.eq('is_active', false);
     if (filter === 'no_backorder') request = request.eq('allow_backorder', false);
-    if (filter === 'low') request = request.eq('is_active', true).gte('stock', 1).lte('stock', LOW_STOCK_LIMIT);
+    // The same products as the Overview's watch list (admin_dashboard in
+    // 14_order_admin.sql): a few left, or sold out with backorders off.
+    // Sold-out ones count only if they have sold, like on the Overview.
+    if (filter === 'low') {
+      request = request.eq('is_active', true)
+        .or(`and(stock.gte.1,stock.lte.${LOW_STOCK_LIMIT}),and(stock.lte.0,allow_backorder.is.false,sold.gt.0)`);
+    }
     const page = check(await request.range(offset, offset + 499)) as ProductRow[];
     rows.push(...page);
     if (page.length < 500) break;
@@ -418,13 +444,27 @@ export type StockMovement = {
   createdAt: Date;
 };
 
-export async function getAdminProduct(id: string): Promise<{ product: AdminProduct; history: StockMovement[] } | null> {
+// The rest of a product's details, for the Details section of its admin page
+export type ProductAbout = {
+  categoryName: string;
+  description: string;
+  options: ProductOption[];
+  freeShipping: boolean;
+  isFlashDeal: boolean;
+};
+
+export async function getAdminProduct(id: string): Promise<{ product: AdminProduct; about: ProductAbout; history: StockMovement[] } | null> {
   const [productResult, stockResult, historyResult] = await Promise.all([
-    supabase.from('products').select(PRODUCT_COLUMNS).eq('id', id).maybeSingle(),
+    supabase.from('products')
+      .select(`${PRODUCT_COLUMNS}, description, options, free_shipping, is_flash_deal, categories (name)`)
+      .eq('id', id).maybeSingle(),
     supabase.rpc('admin_product_stock'),
     supabase.from('stock_movements').select('*').eq('product_id', id).order('id', { ascending: false }).limit(50),
   ]);
-  const row = check(productResult) as ProductRow | null;
+  const row = check(productResult) as unknown as (ProductRow & {
+    description: string; options: ProductOption[] | null; free_shipping: boolean; is_flash_deal: boolean;
+    categories: { name: string } | null;
+  }) | null;
   if (!row) return null;
   const stock = (check(stockResult) as StockRow[]).find((s) => s.product_id === id);
   const movements = check(historyResult) as {
@@ -442,6 +482,13 @@ export async function getAdminProduct(id: string): Promise<{ product: AdminProdu
 
   return {
     product: toAdminProduct(row, stock),
+    about: {
+      categoryName: row.categories?.name ?? row.category_id,
+      description: row.description,
+      options: row.options ?? [],
+      freeShipping: row.free_shipping,
+      isFlashDeal: row.is_flash_deal,
+    },
     history: movements.map((m) => ({
       id: m.id,
       change: m.change,
@@ -470,6 +517,100 @@ export async function updateProduct(id: string, changes: { price: number; origin
     p_original_price: changes.originalPrice,
     p_is_active: changes.isActive,
     p_allow_backorder: changes.allowBackorder,
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// Adding products and editing their details (supabase/17_product_editor.sql)
+// ---------------------------------------------------------------------------
+
+// What the "Edit details" form changes. Price, stock, on sale and backorders
+// have their own forms on the product's page.
+export type ProductDetails = {
+  categoryId: string;
+  title: string;
+  description: string;
+  options: ProductOption[]; // e.g. Colour: Black, White
+  imagePath: string | null; // the photo's file in the product-images bucket
+  freeShipping: boolean;
+  isFlashDeal: boolean;
+};
+
+// The same details exactly as the database has them. Sent back when saving,
+// so the database can tell whether someone else changed them meanwhile.
+type DetailsRow = {
+  category_id: string; title: string; description: string; options: ProductOption[];
+  image_path: string | null; free_shipping: boolean; is_flash_deal: boolean;
+};
+
+export type EditableProduct = {
+  id: string;
+  details: ProductDetails;
+  loaded: DetailsRow; // as loaded, untouched
+};
+
+export async function getEditableProduct(id: string): Promise<EditableProduct | null> {
+  const row = check(await supabase.from('products')
+    .select('category_id, title, description, options, image_path, free_shipping, is_flash_deal')
+    .eq('id', id).maybeSingle()) as DetailsRow | null;
+  if (!row) return null;
+  return {
+    id,
+    loaded: row,
+    details: {
+      categoryId: row.category_id,
+      title: row.title,
+      description: row.description,
+      options: row.options ?? [],
+      imagePath: row.image_path,
+      freeShipping: row.free_shipping,
+      isFlashDeal: row.is_flash_deal,
+    },
+  };
+}
+
+// Everything a new product needs on top of its details
+export type NewProduct = ProductDetails & {
+  price: number;
+  originalPrice: number | null; // the "was" price
+  openingStock: number; // units on the shelf right now
+  isActive: boolean; // on sale straight away
+  allowBackorder: boolean;
+};
+
+// Adds a product and returns its id
+export async function createProduct(product: NewProduct): Promise<string> {
+  const row = check(await supabase.rpc('admin_create_product', {
+    p_category_id: product.categoryId,
+    p_title: product.title,
+    p_description: product.description,
+    p_options: product.options,
+    p_image_path: product.imagePath,
+    p_price: product.price,
+    p_original_price: product.originalPrice,
+    p_opening_stock: product.openingStock,
+    p_is_active: product.isActive,
+    p_allow_backorder: product.allowBackorder,
+    p_free_shipping: product.freeShipping,
+    p_is_flash_deal: product.isFlashDeal,
+  })) as { id: string };
+  return row.id;
+}
+
+// Shown when someone else saved this product's details first
+export const DETAILS_CONFLICT = /Someone else changed this product/;
+
+export async function updateProductDetails(product: EditableProduct, details: ProductDetails) {
+  check(await supabase.rpc('admin_update_product_details', {
+    p_product_id: product.id,
+    p_expected: product.loaded,
+    p_category_id: details.categoryId,
+    p_title: details.title,
+    p_description: details.description,
+    p_options: details.options,
+    p_image_path: details.imagePath,
+    p_free_shipping: details.freeShipping,
+    p_is_flash_deal: details.isFlashDeal,
   }));
 }
 
@@ -504,23 +645,50 @@ type ReturnRow = {
   orders: { id: string; order_number: string; recipient_name: string; phone: string; total: number } | null;
 };
 
-export async function getAdminReturns(filter: ReturnFilter): Promise<AdminReturnSummary[]> {
+export const RETURN_PAGE_SIZE = 50;
+
+export type AdminReturnPage = {
+  returns: AdminReturnSummary[]; // the first `limit` returns for this filter
+  total: number; // how many returns the filter has in all
+  newCount: number; // how many of those are new requests
+};
+
+// Open returns come oldest first (they need handling); the rest newest first.
+// The counts come from the database, so they're right even when only the
+// first page is shown.
+export async function getAdminReturns(filter: ReturnFilter, limit = RETURN_PAGE_SIZE): Promise<AdminReturnPage> {
   let request = supabase
     .from('return_requests')
-    .select('id, status, reason, notes, created_at, orders (id, order_number, recipient_name, phone, total)')
-    .order('created_at', { ascending: filter === 'open' || filter === 'requested' });
+    .select('id, status, reason, notes, created_at, orders (id, order_number, recipient_name, phone, total)', { count: 'exact' })
+    .order('created_at', { ascending: filter === 'open' || filter === 'requested' })
+    .order('id');
   if (filter === 'open') request = request.in('status', ['requested', 'approved', 'received']);
   else if (filter !== 'all') request = request.eq('status', filter);
-  const rows = check(await request.limit(200)) as unknown as ReturnRow[];
-  return rows.map((row) => ({
-    id: row.id,
-    status: row.status,
-    reason: RETURN_REASON_LABELS[row.reason] ?? row.reason,
-    orderNumber: row.orders?.order_number ?? '',
-    customer: row.orders?.recipient_name ?? '',
-    total: row.orders?.total ?? 0,
-    createdAt: new Date(row.created_at),
-  }));
+
+  // New requests are part of "To handle" and "All" only
+  const countsNew = filter === 'open' || filter === 'all';
+  const [page, fresh] = await Promise.all([
+    request.range(0, limit - 1),
+    countsNew
+      ? supabase.from('return_requests').select('id', { count: 'exact', head: true }).eq('status', 'requested')
+      : Promise.resolve(null),
+  ]);
+  const rows = check(page) as unknown as ReturnRow[];
+  if (fresh?.error) fail(fresh.error);
+
+  return {
+    returns: rows.map((row) => ({
+      id: row.id,
+      status: row.status,
+      reason: RETURN_REASON_LABELS[row.reason] ?? row.reason,
+      orderNumber: row.orders?.order_number ?? '',
+      customer: row.orders?.recipient_name ?? '',
+      total: row.orders?.total ?? 0,
+      createdAt: new Date(row.created_at),
+    })),
+    total: page.count ?? rows.length,
+    newCount: fresh?.count ?? (filter === 'requested' ? page.count ?? rows.length : 0),
+  };
 }
 
 export type ReturnEvent = { id: number; from: ReturnStatus; to: ReturnStatus; note: string | null; restocked: boolean; createdAt: Date };

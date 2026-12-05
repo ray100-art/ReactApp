@@ -13,6 +13,7 @@ export type ConfirmRequest = {
   title: string;
   message: string;
   confirmLabel: string;
+  cancelLabel?: string; // the button that closes it without doing anything; "Go back" if left out
   danger?: boolean;
   noteLabel?: string; // asks for a note when given
   noteRequired?: boolean;
@@ -80,7 +81,7 @@ function DialogBody({ request, onClose }: { request: ConfirmRequest; onClose: (d
         )}
         <Message tone="error" text={error} />
         <View style={styles.buttons}>
-          <ActionButton label="Go back" variant="secondary" onPress={() => onClose(false)} disabled={busy} />
+          <ActionButton label={request.cancelLabel ?? 'Go back'} variant="secondary" onPress={() => onClose(false)} disabled={busy} />
           <ActionButton label={request.confirmLabel} variant={request.danger ? 'danger' : 'primary'}
             onPress={confirm} busy={busy} disabled={noteMissing}
             accessibilityHint={noteMissing ? 'Add a note first' : undefined} />

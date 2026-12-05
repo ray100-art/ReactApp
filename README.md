@@ -78,6 +78,8 @@ The app has admin screens for running the shop: an overview of what needs doing,
    - `supabase/13_stock_movements.sql`: a log of every stock change, plus restock and stock-count actions.
    - `supabase/14_order_admin.sql`: order status changes, the ready-to-ship check and the overview.
    - `supabase/15_returns_admin.sql`: handling return requests.
+   - `supabase/16_ship_lock.sql`: makes **Mark as shipped** safe when two admins work at once (it locks the order's products while checking stock).
+   - `supabase/17_product_editor.sql`: adding products, editing their details, and uploading product photos (admins only).
 2. Make your own account an admin. Sign up in the app first, then run this with your email:
 
    ```sql
@@ -90,6 +92,10 @@ The app has admin screens for running the shop: an overview of what needs doing,
 
 ### Using it
 
+- **Add a product** with **Products → Add product**. Give it a photo, name, category, price and the units on the shelf now. The opening stock goes into the stock history like a delivery. A product can be added off sale, so you can finish it before customers see it.
+- **Edit a product's details** (name, category, description, options, photo, free delivery, flash deal) with **Edit details** on its admin page. Price, stock, on sale and backorders have their own forms on that page. If another admin saved the same product while you were editing, your save is refused and nothing is overwritten. Load their changes and try again.
+- Photos are shrunk to at most 1,200 pixels and saved as new files in the `product-images` bucket under `uploads/`. Replacing a photo doesn't delete the old file.
+- Products can't be deleted, because orders and the stock history point at them. Switch one **off sale** to hide it from the shop.
 - **Restock from the product's admin page** (Products → the product → Restock → **Add to stock**), not by editing `stock` in the Table Editor. The button adds to stock and records why. Table Editor edits are still logged, but only as "manual edit". Use **Count stock** when you've counted what's on the shelf; the app works out the right number, keeping units already promised to unshipped orders in mind.
 - An order can only be marked **Shipped** when every unit in it is on the shelf. Shelf units go to the oldest orders first, so the order list shows which orders are ready and which are still waiting for stock.
 - Cancelling an order puts its units back into stock. Marking a return **Received** lets you choose whether its units go back into stock. Leave that off for damaged goods.

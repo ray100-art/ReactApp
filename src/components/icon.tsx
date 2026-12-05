@@ -34,6 +34,8 @@ const icons = {
   palette: { ios: 'circle.lefthalf.filled', android: 'contrast', web: 'contrast' },
   back: { ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' },
   open: { ios: 'arrow.up.right', android: 'arrow_outward', web: 'arrow_outward' },
+  add: { ios: 'plus', android: 'add', web: 'add' },
+  edit: { ios: 'pencil', android: 'edit', web: 'edit' },
 } as const;
 
 export type IconName = keyof typeof icons;

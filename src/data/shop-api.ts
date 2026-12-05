@@ -100,9 +100,13 @@ export async function getCategory(id: string): Promise<Category | null> {
   return row ? toCategory(row as CategoryRow) : null;
 }
 
+// Every shop query asks for products on sale only (is_active). The database
+// already hides the others from customers, but admins are allowed to read
+// them, and the shop must look the same for admins as for everyone else.
+
 export async function getProduct(id: string): Promise<Product | null> {
   if (!isSupabaseConfigured) return sample.products.find((p) => p.id === id) ?? null;
-  const row = check(await supabase.from('products').select(PRODUCT_COLUMNS).eq('id', id).maybeSingle());
+  const row = check(await supabase.from('products').select(PRODUCT_COLUMNS).eq('id', id).eq('is_active', true).maybeSingle());
   return row ? toProduct(row as ProductRow) : null;
 }
 
@@ -111,7 +115,7 @@ export async function getProduct(id: string): Promise<Product | null> {
 export async function getProductsByIds(ids: string[]): Promise<Product[]> {
   if (ids.length === 0) return [];
   if (!isSupabaseConfigured) return sample.products.filter((p) => ids.includes(p.id));
-  const rows = check(await supabase.from('products').select(PRODUCT_COLUMNS).in('id', ids));
+  const rows = check(await supabase.from('products').select(PRODUCT_COLUMNS).in('id', ids).eq('is_active', true));
   return (rows as ProductRow[]).map(toProduct);
 }
 
@@ -143,12 +147,11 @@ export async function getProducts(filter: ProductFilter = {}): Promise<Product[]
     });
   }
 
-  // Best sellers first. (Only products on sale are visible: the database's
-  // security rules hide the rest.)
+  // Best sellers first, products on sale only
   const rows: ProductRow[] = [];
   const pageSize = 100;
   for (let offset = 0; ; offset += pageSize) {
-    let request = supabase.from('products').select(PRODUCT_COLUMNS)
+    let request = supabase.from('products').select(PRODUCT_COLUMNS).eq('is_active', true)
       .order('sold', { ascending: false }).order('id');
     if (filter.categoryId) request = request.eq('category_id', filter.categoryId);
     if (filter.flashDealsOnly) request = request.eq('is_flash_deal', true);
